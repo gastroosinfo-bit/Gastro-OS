@@ -30,6 +30,12 @@ const DEMO_ACCESS = {
   'info@sueden-cafe.de': { expires: '2026-12-03' }
 };
 
+// Dauerhaft freie Zugänge (kein Ablaufdatum). Wichtig: Sie müssen sich trotzdem
+// mit ihrem eigenen Passwort anmelden (anders als die befristeten Demo-Zugänge).
+const DAUERZUGAENGE = [
+  'elpis.ai2025@gmail.com'
+];
+
 function getDemoAccess(email) {
   const entry = DEMO_ACCESS[email.toLowerCase()];
   if (!entry) return null;
@@ -171,7 +177,8 @@ export default async function handler(req, res) {
   // SCHRITT: check_email — prüft Whop + ob Passwort bereits gesetzt
   if (step === 'check_email') {
 
-    if (!hasFreeAccess && !nurZentrale) {
+    const istDauerzugang = DAUERZUGAENGE.includes(email.toLowerCase());
+    if (!hasFreeAccess && !nurZentrale && !istDauerzugang) {
       // Whop-Prüfung (eigenes Abo) oder Standort eines Sammel-Abos
       let found = await whopHatAbo(email);
       if (found === 'fehler') {
