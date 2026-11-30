@@ -996,6 +996,9 @@ function bhGesamtErgebnisBerechnen(monatSchluessel, ausgewaehlt) {
   }
   if (ausgewaehlt.belege) {
     belegeDaten.filter(b => b.datum && b.datum.slice(0, 7) === monatSchluessel).forEach(b => {
+      // Belege, die schon automatisch ins Kassenbuch gebucht wurden (kbBuchung), sind dort
+      // bereits enthalten — sonst würden sie im Gesamtergebnis doppelt gezählt.
+      if (ausgewaehlt.kassenbuch && b.kbBuchung) return;
       if (belegRichtung(b) === 'einnahme') einnahmen += b.betrag || 0; else ausgaben += b.betrag || 0;
     });
   }

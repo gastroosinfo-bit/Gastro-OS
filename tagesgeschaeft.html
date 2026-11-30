@@ -735,7 +735,7 @@ function kbRenderTabelle() {
   document.getElementById('kb-sum-ergebnis').textContent = euro(sumEin - sumAus);
 }
 
-function kbDetailAnzeigen(datum) {
+async function kbDetailAnzeigen(datum) {
   const t = kassenbuchDaten[datum];
   if (!t) return;
   const zeile = (label, wert) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f0e8d4;font-size:13px;"><span style="color:#5a6a85;">${label}</span><span style="font-weight:600;color:#1a2a4a;">${euro(wert)}</span></div>`;
@@ -761,6 +761,20 @@ function kbDetailAnzeigen(datum) {
   html += zeile('Bar', sonstigesBar);
   html += zeile('Karte', sonstigesKarte);
   html += zeile('Überweisung', sonstigesUeberweisung);
+
+  // Einzelposten: alle Belege, die an diesem Tag automatisch ins Kassenbuch gebucht wurden
+  try {
+    const belegeGeladen = await toolLoad('tagesgeschaeft-belege');
+    const posten = ((belegeGeladen && belegeGeladen.items) || []).filter(b => b.kbBuchung && b.kbBuchung.datum === datum);
+    if (posten.length) {
+      const feldNamen = { lieferdienste: 'Einnahme Lieferdienste', wareneinkaufBar: 'Wareneinkauf bar', wareneinkaufKarte: 'Wareneinkauf Karte', wareneinkaufUeberweisung: 'Wareneinkauf Überweisung', sonstigesBar: 'Sonstiges bar', sonstigesKarte: 'Sonstiges Karte', sonstigesUeberweisung: 'Sonstiges Überweisung' };
+      const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      html += '<div style="font-size:11px;font-weight:700;color:#8090a8;text-transform:uppercase;letter-spacing:0.5px;margin:16px 0 4px;">Einzelposten aus Belegen</div>';
+      posten.forEach(b => {
+        html += `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #f0e8d4;font-size:13px;"><span style="color:#5a6a85;">${esc(b.plattform || 'Beleg')} <span style="font-size:11px;color:#8090a8;">(${esc(feldNamen[b.kbBuchung.feld] || b.kbBuchung.feld)})</span></span><span style="font-weight:600;color:#1a2a4a;white-space:nowrap;">${euro(b.kbBuchung.betrag)}</span></div>`;
+      });
+    }
+  } catch (e) {}
 
   const einnahmenGesamt = (t.kasse || 0) + (t.karte || 0) + (t.lieferdienste || 0) + (t.ueberweisung || 0);
   const ausgabenGesamt = kbWareneinkaufGesamt(t) + kbSonstigesGesamt(t);
