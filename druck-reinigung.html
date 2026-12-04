@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reinigungsplan drucken – GASTRO-OS</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<style>
+@page { size: A4 portrait; margin: 8mm; }
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Segoe UI',Arial,sans-serif; background:#e9e4d8; color:#1c2340; }
+.toolbar { background:#1c2340; padding:12px 20px; display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; border-bottom:3px solid #C4A55A; position:sticky; top:0; z-index:10; }
+.toolbar .brand { color:#C4A55A; font-family:Georgia,serif; letter-spacing:3px; font-size:18px; margin-right:auto; }
+.toolbar a, .toolbar button { background:linear-gradient(90deg,#9A7D3A,#C4A55A,#9A7D3A); color:#1c2340; border:none; border-radius:10px; padding:10px 20px; font-size:14px; font-weight:700; cursor:pointer; text-decoration:none; font-family:inherit; }
+.toolbar a.back { background:transparent; color:#C4A55A; border:1px solid #C4A55A; }
+.toolbar a.tab { padding:8px 14px; font-size:13px; }
+.toolbar a.tab.aktiv { outline:3px solid #fff; }
+.hinweis { max-width:800px; margin:14px auto 0; padding:0 16px; font-size:13px; color:#5a6a80; }
+.scroll { overflow-x:auto; padding:8px 16px 30px; }
+.sheet { width:194mm; height:281mm; background:#fff; margin:14px auto; position:relative; overflow:hidden; box-shadow:0 2px 12px rgba(0,0,0,.18); }
+.bar { height:20mm; background:#1c2340; border-bottom:1mm solid #9A7D3A; display:flex; align-items:center; padding:0 4mm; color:#fff; }
+.bar img { width:16mm; height:16mm; margin-right:4mm; }
+.bar .t { flex:1; }
+.bar .t b { display:block; font-size:16pt; }
+.bar .t span { font-size:8pt; color:#E8D9A6; }
+.bar .r { text-align:right; font-size:9pt; color:#E8D9A6; font-weight:700; }
+.fields { display:flex; gap:5mm; padding:4mm 0 2mm; font-size:8.5pt; font-weight:700; }
+.fields label { display:flex; align-items:flex-end; gap:2mm; white-space:nowrap; }
+.fields input { border:none; border-bottom:.25mm solid #1c2340; font:inherit; font-weight:400; color:#1c2340; background:transparent; outline:none; padding:0 1mm; }
+.fields .f1 input { width:70mm; } .fields .f2 input, .fields .f3 input { width:26mm; }
+.lab { font-size:8pt; font-weight:700; margin:2mm 0 1mm; }
+table { border-collapse:collapse; width:100%; table-layout:fixed; }
+th, td { border:.25mm solid #999; font-size:7.3pt; text-align:center; overflow:hidden; }
+th { background:#1c2340; color:#fff; font-weight:700; height:6mm; }
+td.l, th.l { text-align:left; padding-left:1.2mm; }
+td { height:5.8mm; }
+tr.sec td { background:#f2ede1; color:#9A7D3A; font-weight:700; text-align:left; padding-left:1.2mm; }
+tr.alt td { background:#fafafa; }
+.mittel td, .mittel th { height:5.4mm; font-size:7.2pt; }
+.mittel td input { width:100%; height:100%; border:none; background:transparent; font:inherit; text-align:center; outline:none; color:#1c2340; }
+.mittel td.l { font-weight:700; }
+.rot th.v { height:34mm; padding:0; }
+.rot th.v div { writing-mode:vertical-rl; transform:rotate(180deg); margin:0 auto; white-space:nowrap; font-size:7pt; }
+.rot td { height:6.9mm; }
+.rot tr.tagend td { border-bottom:.6mm solid #1c2340; }
+.rot td.tag { font-weight:700; text-align:left; padding-left:1.2mm; }
+.note { font-size:7.5pt; margin:3mm 0 0; }
+.sign { display:flex; gap:8mm; font-size:8.5pt; font-weight:700; margin-top:4mm; }
+.sign label { display:flex; align-items:flex-end; gap:2mm; }
+.sign span.line { display:inline-block; border-bottom:.25mm solid #1c2340; height:4mm; }
+.foot { position:absolute; left:0; right:0; bottom:1mm; display:flex; justify-content:space-between; font-size:6.5pt; color:#777; }
+@media print {
+  body { background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .toolbar, .hinweis { display:none; }
+  .scroll { padding:0; overflow:visible; }
+  .sheet { margin:0; box-shadow:none; }
+}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <span class="brand">GASTRO-OS</span>
+  <a class="back" href="/dashboard.html">&larr; Zurück</a>
+  <a class="tab" id="tab-toiletten" href="?plan=toiletten">Toiletten</a>
+  <a class="tab" id="tab-kueche" href="?plan=kueche">Küche</a>
+  <a class="tab" id="tab-gastraum" href="?plan=gastraum">Gastraum</a>
+  <button onclick="window.print()">Drucken</button>
+</div>
+<p class="hinweis">Betrieb, Woche und die verwendeten Mittel kannst du vor dem Drucken hier eintippen. Der Browser merkt sich deine Eingaben für das nächste Mal.</p>
+<div class="scroll"><div id="blatt"></div></div>
+
+<script>
+const PLAENE = {
+  kueche: {
+    titel: 'Reinigungsplan Küche',
+    abschnitte: [
+      ['Täglich', [['Arbeitsflächen und Schneidebretter desinfizieren','A+B'],['Herd, Pfannen, Fritteuse, Grill reinigen','A'],['Spülbecken und Armaturen reinigen','A'],['Geräte außen abwischen (Ofen, Mixer, Schneider)','A'],['Küchenboden kehren und feucht wischen','A'],['Mülleimer leeren und reinigen','A'],['Lappen und Schwämme wechseln','–'],['Kühlschrank-Griffe und Türen abwischen','A+B']]],
+      ['Wöchentlich', [['Kühlschränke innen reinigen, Daten prüfen','A'],['Tiefkühler und Kühlzelle prüfen, Eis entfernen','A'],['Fliesen und Spritzwand reinigen','A'],['Bodenabläufe und Fettabscheider reinigen','A'],['Regale und Lagerbereich reinigen','A']]],
+      ['Monatlich', [['Abzugshaube und Fettfilter reinigen','A'],['Backofen und Kombidämpfer tiefenreinigen','A'],['Eismaschine, Spülmaschine entkalken','C'],['Wände, Decken und Lampen reinigen','A']]]
+    ],
+    hinweis: 'Desinfektionsmittel: Einwirkzeit des Herstellers beachten, danach abspülen.',
+    fuss: 'Mittel nach Herstellerangabe verwenden, Lebensmittelbereiche nach der Reinigung klar spülen.'
+  },
+  gastraum: {
+    titel: 'Reinigungsplan Gastraum',
+    abschnitte: [
+      ['Täglich', [['Tische und Stühle abwischen','A'],['Theke und Kassenbereich reinigen','A+B'],['Speisekarten und Menüständer abwischen','B'],['Boden saugen / kehren und feucht wischen','A'],['Fenster, Glastüren, Spiegel säubern','A'],['Eingangsbereich und Terrasse kehren','–'],['Mülleimer leeren','–'],['Salz, Pfeffer, Zucker, Servietten auffüllen','–']]],
+      ['Wöchentlich', [['Polster und Sitzbänke absaugen','–'],['Fußleisten und Heizkörper abwischen','A'],['Deko und Regale abstauben','–'],['Getränkeschrank und Kaffeemaschine reinigen','A+B'],['Garderobe und Schirmständer reinigen','A']]],
+      ['Monatlich', [['Fenster innen und außen gründlich reinigen','A'],['Lampen, Lüftungsgitter, Decke abstauben','–'],['Vorhänge und Teppiche reinigen','C'],['Pflanzen pflegen','–']]]
+    ],
+    hinweis: 'Schäden oder Defekte am Inventar: Leitung informieren.',
+    fuss: 'Mittel nach Herstellerangabe verwenden.'
+  },
+  toiletten: {
+    titel: 'Reinigungsplan Toiletten',
+    taeglich: ['WC / Urinal (A+B)','Waschbecken (A)','Spiegel (A)','Türgriffe, Schalter (B)','Boden wischen (A)','Mülleimer leeren','Papier, Seife auffüllen','Lüften / Fenster'],
+    selten: [['Fliesen und Wände abwischen (wöchentlich)','A'],['Abflüsse und Siphon reinigen (wöchentlich)','A'],['Spender und Halterungen reinigen (wöchentlich)','A'],['Bürsten und Putzutensilien reinigen / tauschen (wöchentlich)','A+B'],['Fugen und Silikon prüfen (monatlich)','A'],['Lüftungsgitter reinigen (monatlich)','A'],['Leuchten und Decke abstauben (monatlich)','A']],
+    fuss: 'Mittel nach Herstellerangabe verwenden. Bei Mängeln (defekt, verstopft) die Leitung informieren.'
+  }
+};
+const TAGE = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+
+function ls(k, v) {
+  try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) {}
+  return '';
+}
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function fmt(d) { return String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + d.getFullYear(); }
+function wochenGrenzen() {
+  const h = new Date(); const wt = (h.getDay() + 6) % 7;
+  const mo = new Date(h); mo.setDate(h.getDate() - wt);
+  const so = new Date(mo); so.setDate(mo.getDate() + 6);
+  return [fmt(mo), fmt(so)];
+}
+
+const plan = (new URLSearchParams(location.search).get('plan') || 'toiletten');
+const P = PLAENE[plan] || PLAENE.toiletten;
+const planKey = PLAENE[plan] ? plan : 'toiletten';
+document.getElementById('tab-' + planKey).classList.add('aktiv');
+document.title = P.titel + ' drucken – GASTRO-OS';
+
+function inp(k, extra) { return '<input data-k="' + k + '" ' + (extra || '') + '>'; }
+
+function mittelKasten() {
+  const zeilen = [['A','Reinigung'],['B','Desinfektion'],['C','Sonstiges']];
+  let h = '<div class="lab">Verwendete Mittel (laut Herstellerangabe eintragen)</div><table class="mittel"><colgroup><col style="width:27mm"><col><col style="width:30mm"><col style="width:22mm"><col style="width:22mm"></colgroup>' +
+    '<tr><th class="l">Mittel</th><th>Produktname (laut Etikett)</th><th>Konzentration</th><th>Temperatur</th><th>Einwirkzeit</th></tr>';
+  zeilen.forEach(z => {
+    h += '<tr><td class="l">' + z[0] + '  ' + z[1] + '</td>' + ['name','konz','temp','zeit'].map(f => '<td>' + inp('m' + z[0] + f) + '</td>').join('') + '</tr>';
+  });
+  return h + '</table>';
+}
+
+function kopf(titel, sub) {
+  return '<div class="bar"><img src="/icon-512.png" alt="GASTRO-OS"><div class="t"><b>' + esc(titel) + '</b><span>' + sub + '</span></div><div class="r">GASTRO-OS</div></div>' +
+    '<div class="fields"><label class="f1">Betrieb: ' + inp('betrieb') + '</label><label class="f2">Woche vom: ' + inp('von') + '</label><label class="f3">bis: ' + inp('bis') + '</label></div>';
+}
+function fuss(txt) { return '<div class="foot"><span>' + esc(txt) + '</span><span>mein-gastro-system.de</span></div>'; }
+function kontrolle() {
+  return '<div class="sign"><label>Kontrolle Leitung, Datum: <span class="line" style="width:48mm"></span></label><label>Unterschrift: <span class="line" style="width:62mm"></span></label></div>';
+}
+
+function bauen() {
+  let h = '<div class="sheet">';
+  if (planKey === 'toiletten') {
+    h += kopf(P.titel, 'Wochenblatt mit Unterschrift pro Tag') + mittelKasten();
+    const n = P.taeglich.length;
+    h += '<div style="height:3mm"></div><table class="rot"><colgroup><col style="width:14mm"><col style="width:38mm"><col style="width:14mm">' + '<col>'.repeat(n) + '</colgroup>';
+    h += '<tr><th class="l v"><div>Tag</div></th><th class="v"><div>Name / Unterschrift</div></th><th class="v"><div>Uhrzeit</div></th>' + P.taeglich.map(t => '<th class="v"><div>' + esc(t) + '</div></th>').join('') + '</tr>';
+    TAGE.forEach(t => {
+      h += '<tr><td class="tag">' + t.slice(0,2) + '</td><td></td><td></td>' + '<td></td>'.repeat(n) + '</tr>';
+      h += '<tr class="tagend"><td></td><td></td><td></td>' + '<td></td>'.repeat(n) + '</tr>';
+    });
+    h += '</table>';
+    h += '<div class="lab" style="margin-top:4mm">Wöchentliche und monatliche Aufgaben</div><table><colgroup><col style="width:78mm"><col style="width:14mm"><col style="width:26mm"><col></colgroup>' +
+      '<tr><th class="l">Aufgabe</th><th>Mittel</th><th>Datum</th><th>Name / Unterschrift</th></tr>' +
+      P.selten.map((s, i) => '<tr' + (i % 2 ? ' class="alt"' : '') + '><td class="l">' + esc(s[0]) + '</td><td>' + esc(s[1]) + '</td><td></td><td></td></tr>').join('') + '</table>';
+    h += kontrolle() + fuss(P.fuss);
+  } else {
+    h += kopf(P.titel, 'Wochenblatt zum Abhaken') + mittelKasten();
+    h += '<div style="height:3mm"></div><table><colgroup><col><col style="width:16mm">' + '<col style="width:11mm">'.repeat(7) + '</colgroup><tr><th class="l">Aufgabe</th><th>Mittel</th><th>Mo</th><th>Di</th><th>Mi</th><th>Do</th><th>Fr</th><th>Sa</th><th>So</th></tr>';
+    P.abschnitte.forEach(a => {
+      h += '<tr class="sec"><td colspan="9">' + esc(a[0]) + '</td></tr>';
+      a[1].forEach((t, i) => { h += '<tr' + (i % 2 ? ' class="alt"' : '') + '><td class="l">' + esc(t[0]) + '</td><td>' + esc(t[1]) + '</td>' + '<td></td>'.repeat(7) + '</tr>'; });
+    });
+    h += '<tr><td class="l">Kürzel / Name</td><td></td>' + '<td></td>'.repeat(7) + '</tr></table>';
+    h += '<p class="note">' + esc(P.hinweis) + '</p>' + kontrolle() + fuss(P.fuss);
+  }
+  h += '</div>';
+  document.getElementById('blatt').innerHTML = h;
+  const w = wochenGrenzen();
+  document.querySelectorAll('#blatt input[data-k]').forEach(el => {
+    const k = el.getAttribute('data-k');
+    const key = k === 'betrieb' ? 'druck-betrieb' : (k === 'von' || k === 'bis') ? '' : 'druck-' + planKey + '-' + k;
+    if (k === 'von') el.value = w[0];
+    else if (k === 'bis') el.value = w[1];
+    else el.value = ls(key);
+    if (key) el.addEventListener('input', () => ls(key, el.value));
+  });
+}
+
+(async function () {
+  try {
+    const r = await fetch('/api/verify-session');
+    const d = r.ok ? await r.json() : null;
+    if (!d || !d.valid) { window.location.href = 'login.html'; return; }
+  } catch (e) { window.location.href = 'login.html'; return; }
+  bauen();
+})();
+</script>
+</body>
+</html>

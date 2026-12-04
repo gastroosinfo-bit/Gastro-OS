@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Temperaturzettel drucken – GASTRO-OS</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<style>
+@page { size: A4 landscape; margin: 8mm; }
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Segoe UI',Arial,sans-serif; background:#e9e4d8; color:#1c2340; }
+.toolbar { background:#1c2340; padding:12px 20px; display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; border-bottom:3px solid #C4A55A; position:sticky; top:0; z-index:10; }
+.toolbar .brand { color:#C4A55A; font-family:Georgia,serif; letter-spacing:3px; font-size:18px; margin-right:auto; }
+.toolbar a, .toolbar button { background:linear-gradient(90deg,#9A7D3A,#C4A55A,#9A7D3A); color:#1c2340; border:none; border-radius:10px; padding:10px 20px; font-size:14px; font-weight:700; cursor:pointer; text-decoration:none; font-family:inherit; }
+.toolbar a.back { background:transparent; color:#C4A55A; border:1px solid #C4A55A; }
+.hinweis { max-width:1060px; margin:14px auto 0; padding:0 16px; font-size:13px; color:#5a6a80; }
+.scroll { overflow-x:auto; padding:8px 16px 30px; }
+.sheet { width:281mm; height:194mm; background:#fff; margin:14px auto; position:relative; overflow:hidden; box-shadow:0 2px 12px rgba(0,0,0,.18); }
+.bar { height:20mm; background:#1c2340; border-bottom:1mm solid #9A7D3A; display:flex; align-items:center; padding:0 4mm; color:#fff; }
+.bar img { width:16mm; height:16mm; margin-right:4mm; }
+.bar .t { flex:1; }
+.bar .t b { display:block; font-size:16pt; }
+.bar .t span { font-size:8pt; color:#E8D9A6; }
+.bar .r { text-align:right; font-size:8pt; color:#E8D9A6; }
+.bar .r b { display:block; font-size:9pt; }
+.fields { display:flex; gap:6mm; padding:4mm 0 2mm; font-size:8.5pt; font-weight:700; }
+.fields label { display:flex; align-items:flex-end; gap:2mm; white-space:nowrap; }
+.fields input { border:none; border-bottom:.25mm solid #1c2340; font:inherit; font-weight:400; color:#1c2340; background:transparent; outline:none; padding:0 1mm; }
+.fields .f1 input { width:80mm; } .fields .f2 input { width:38mm; } .fields .f3 input { width:60mm; }
+.body { padding:0; }
+table { border-collapse:collapse; width:100%; table-layout:fixed; }
+th, td { border:.25mm solid #999; font-size:7pt; text-align:center; overflow:hidden; }
+th { background:#1c2340; color:#fff; font-weight:700; height:6mm; }
+td.l, th.l { text-align:left; padding-left:1.2mm; }
+td.l { font-weight:600; }
+tr.dev td { height:6.5mm; }
+tr.dev:nth-child(even) td { background:#fafafa; }
+tr.sep td { border-top:.6mm solid #1c2340; }
+td.tk { height:6.5mm; }
+h3 { font-size:8pt; margin:3.5mm 0 1mm; }
+.bem th, .bem td { height:5.5mm; font-size:7pt; }
+.sign { display:flex; gap:10mm; font-size:8.5pt; font-weight:700; margin-top:4mm; }
+.sign label { display:flex; align-items:flex-end; gap:2mm; }
+.sign span.line { display:inline-block; border-bottom:.25mm solid #1c2340; height:4mm; }
+.foot { position:absolute; left:0; right:0; bottom:1mm; display:flex; justify-content:space-between; font-size:6.5pt; color:#777; }
+@media print {
+  body { background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .toolbar, .hinweis { display:none; }
+  .scroll { padding:0; overflow:visible; }
+  .sheet { margin:0; box-shadow:none; page-break-after:always; break-after:page; }
+  .sheet:last-child { page-break-after:auto; break-after:auto; }
+}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <span class="brand">GASTRO-OS</span>
+  <a class="back" href="/dashboard.html">&larr; Zurück</a>
+  <button onclick="window.print()">Drucken</button>
+</div>
+<p class="hinweis" id="hinweis">Lade deine Geräte …</p>
+<div class="scroll"><div id="blaetter"></div></div>
+
+<script>
+const PRO_BLATT = 12;
+const MONATE = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+let geraete = [];
+
+function ls(k, v) {
+  try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; }
+  return '';
+}
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+async function start() {
+  try {
+    const r = await fetch('/api/verify-session');
+    const d = r.ok ? await r.json() : null;
+    if (!d || !d.valid) { window.location.href = 'login.html'; return; }
+  } catch (e) { window.location.href = 'login.html'; return; }
+  try {
+    const res = await fetch('/api/tool-data?tool=' + encodeURIComponent('tagesgeschaeft-haccp'));
+    if (res.ok) {
+      const d = await res.json();
+      const data = (d && d.data) ? d.data : {};
+      geraete = Array.isArray(data.geraete) ? data.geraete : [];
+    }
+  } catch (e) {}
+  const h = document.getElementById('hinweis');
+  if (geraete.length) {
+    const n = Math.max(1, Math.ceil(geraete.length / PRO_BLATT));
+    h.textContent = geraete.length + ' Gerät' + (geraete.length === 1 ? '' : 'e') + ' aus deiner Geräteliste, ' + n + ' Blatt' + (n === 1 ? '' : ' Blätter') + '. Betrieb, Monat und Name kannst du vor dem Drucken hier eintippen.';
+  } else {
+    h.textContent = 'Du hast noch keine Geräte angelegt (Tagesgeschäft, Temperaturen). Das Blatt hat deshalb leere Zeilen zum Selbstausfüllen.';
+  }
+  render();
+}
+
+function render() {
+  const heute = new Date();
+  const monat = MONATE[heute.getMonth()] + ' ' + heute.getFullYear();
+  const liste = geraete.slice();
+  if (!liste.length) for (let i = 0; i < 10; i++) liste.push('');
+  const seiten = [];
+  for (let i = 0; i < liste.length; i += PRO_BLATT) seiten.push(liste.slice(i, i + PRO_BLATT));
+  let html = '';
+  seiten.forEach((teil, si) => {
+    const letzte = si === seiten.length - 1;
+    const rows = teil.slice();
+    // kurze Blätter bis 8 Zeilen auffüllen, damit man Platz zum Nachtragen hat
+    while (rows.length < 8) rows.push('');
+    let tr = '';
+    rows.forEach(g => {
+      tr += '<tr class="dev"><td class="l">' + esc(g) + '</td>' + '<td></td>'.repeat(31) + '</tr>';
+    });
+    let th = '<tr><th class="l">Gerät</th>';
+    for (let d = 1; d <= 31; d++) th += '<th>' + d + '</th>';
+    th += '</tr>';
+    const extra = letzte
+      ? '<tr class="sep"><td class="l tk">Uhrzeit</td>' + '<td></td>'.repeat(31) + '</tr><tr><td class="l tk">Kürzel</td>' + '<td></td>'.repeat(31) + '</tr>'
+      : '';
+    const unten = letzte
+      ? '<h3>Bemerkungen und Maßnahmen</h3><table class="bem"><colgroup><col style="width:22mm"><col style="width:60mm"><col></colgroup><tr><th class="l">Datum</th><th class="l">Gerät</th><th class="l">Bemerkung / Maßnahme</th></tr>' + '<tr><td></td><td></td><td></td></tr>'.repeat(4) + '</table>' +
+        '<div class="sign"><label>Monatskontrolle Leitung, Datum: <span class="line" style="width:50mm"></span></label><label>Unterschrift: <span class="line" style="width:60mm"></span></label></div>'
+      : '';
+    html += '<div class="sheet">' +
+      '<div class="bar"><img src="/icon-512.png" alt="GASTRO-OS"><div class="t"><b>Temperaturzettel</b><span>Monatsblatt, eine Zeile pro Gerät' + (seiten.length > 1 ? ' · Blatt ' + (si + 1) + ' von ' + seiten.length : '') + '</span></div><div class="r"><b>GASTRO-OS</b></div></div>' +
+      '<div class="fields"><label class="f1">Betrieb: <input data-k="betrieb" value=""></label><label class="f2">Monat / Jahr: <input data-k="monat" value="' + esc(monat) + '"></label><label class="f3">Kontrolliert von: <input data-k="kontrolle" value=""></label></div>' +
+      '<div class="body"><table><colgroup><col style="width:44mm">' + '<col>'.repeat(31) + '</colgroup>' + th + tr + extra + '</table>' + unten + '</div>' +
+      '<div class="foot"><span>Es gibt keine Vorgaben oder Grenzwerte, jeder Betrieb trägt seine eigenen Werte ein.</span><span>mein-gastro-system.de</span></div>' +
+      '</div>';
+  });
+  document.getElementById('blaetter').innerHTML = html;
+  document.querySelectorAll('#blaetter input[data-k]').forEach(inp => {
+    const k = inp.getAttribute('data-k');
+    const key = (k === 'betrieb') ? 'druck-betrieb' : 'druck-temp-' + k;
+    const saved = ls(key);
+    if (saved && k !== 'monat') inp.value = saved;
+    inp.addEventListener('input', () => {
+      document.querySelectorAll('#blaetter input[data-k="' + k + '"]').forEach(o => { if (o !== inp) o.value = inp.value; });
+      if (k !== 'monat') ls(key, inp.value);
+    });
+  });
+}
+start();
+</script>
+</body>
+</html>

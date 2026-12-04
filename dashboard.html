@@ -275,6 +275,25 @@ html, body { max-width:100%; overflow-x:hidden; }
           </div>
         </div>
 
+        <div class="module-card hub-card" id="druck-card" style="margin-top:14px; max-width:100%;">
+          <div class="hub-head" onclick="hilfeKachelUmschalten('druck-card','druck-content','druck-arrow')" style="padding:11px 15px; flex-direction:row; text-align:left; gap:10px;">
+            <div class="hub-circle" style="width:26px;height:26px;font-size:12px;flex-shrink:0;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></div>
+            <div style="flex:1;">
+              <div class="hub-title" style="font-size:12.5px; margin-top:0;">Druckvorlagen</div>
+              <div style="font-size:10.5px;color:rgba(255,255,255,0.55);margin-top:1px;">Temperaturzettel und Reinigungspläne</div>
+            </div>
+            <span class="module-arrow" id="druck-arrow" style="color:#d4af37;font-size:14px;flex-shrink:0;margin-left:0;">▼</span>
+          </div>
+          <div class="module-content" id="druck-content">
+            <div style="padding:10px 16px 14px;display:flex;flex-direction:column;gap:8px;">
+              <a class="support-btn" href="/druck-temperaturen.html">Temperaturzettel</a>
+              <a class="support-btn" href="/druck-reinigung.html?plan=toiletten">Reinigungsplan Toiletten</a>
+              <a class="support-btn" href="/druck-reinigung.html?plan=kueche">Reinigungsplan Küche</a>
+              <a class="support-btn" href="/druck-reinigung.html?plan=gastraum">Reinigungsplan Gastraum</a>
+            </div>
+          </div>
+        </div>
+
         <div class="module-card hub-card" id="partner-card" style="margin-top:14px; max-width:100%;">
           <div class="hub-head" onclick="hilfeKachelUmschalten('partner-card','partner-content','partner-arrow')" style="padding:11px 15px; flex-direction:row; text-align:left; gap:10px;">
             <div class="hub-circle" style="width:26px;height:26px;font-size:12px;flex-shrink:0;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 17a1 1 0 0 0 1.414 0l4.586-4.586a2 2 0 0 0 0-2.828l-2-2a2 2 0 0 0-2.828 0L12 8.586l-.586-.586a2 2 0 0 0-2.828 0L4 12.586a2 2 0 0 0 0 2.828L7 18" /><path d="m21 3-4 4" /></svg></div>
