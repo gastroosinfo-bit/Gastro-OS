@@ -11,6 +11,8 @@
 // zeiterfassung (Mitarbeiter tragen Kommen/Pause/Gehen ein, sehen aber nur ihre
 // eigenen Zeiten), belege (Mitarbeiter laden Belege/Z-Bons hoch) und
 // temperaturen (Mitarbeiter tragen HACCP-Temperaturen ein).
+// Dazu kommt reinigung (Reinigungspläne Toiletten/Küche/Gastraum: der Chef pflegt Aufgaben und
+// Mittel in 'reinigung-daten', Mitarbeiter haken pro Tag ab, Einträge in 'reinigung-protokoll').
 // Dazu kommt aufgaben (Abhak-Listen wie "Öffnen"/"Schließen": der Chef legt Listen an,
 // Mitarbeiter haken sie pro Tag ab, der Verlauf wird 60 Tage aufbewahrt).
 
@@ -27,7 +29,8 @@ const TOOL_NAME_BY_TYPE = {
   zeiterfassung: 'zeiterfassung',
   belege: 'tagesgeschaeft-belege',
   temperaturen: 'tagesgeschaeft-haccp',
-  aufgaben: 'aufgaben-protokoll'
+  aufgaben: 'aufgaben-protokoll',
+  reinigung: 'reinigung-protokoll'
 };
 
 async function loadRaw(userId, toolName) {
@@ -311,6 +314,48 @@ export default async function handler(req, res) {
     if (geaendert) await saveRaw(owner.user_id, toolName, { tage });
 
     return res.status(200).json({ listen: meineListen, heute, erledigt: (tage[heute] && tage[heute].erledigt) || {}, meinName: name });
+  }
+
+  // ─── Reinigung: Mitarbeiter haken Aufgaben der Reinigungspläne pro Tag ab.
+  // Pläne und Mittel pflegt der Chef (Tool 'reinigung-daten'), die Abhak-Einträge liegen
+  // getrennt in 'reinigung-protokoll' (so überschreiben sich Chef-Speichern und
+  // Mitarbeiter-Einträge nie gegenseitig). Name und Uhrzeit kommen automatisch. ──────
+  if (bookType === 'reinigung') {
+    const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    const uhrzeit = new Date().toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+    const cfg = await loadRaw(owner.user_id, 'reinigung-daten');
+    const plaene = (cfg && cfg.plaene && typeof cfg.plaene === 'object') ? cfg.plaene : {};
+    const prot = await loadRaw(owner.user_id, toolName);
+    const tage = (prot && prot.tage && typeof prot.tage === 'object') ? prot.tage : {};
+
+    if (action === 'abhaken') {
+      const plan = plaene[listId];
+      let gefunden = false;
+      if (plan && Array.isArray(plan.abschnitte)) {
+        plan.abschnitte.forEach(a => (a.aufgaben || []).forEach(t => { if (String(t.id) === String(punktId)) gefunden = true; }));
+      }
+      if (!gefunden) return res.status(404).json({ error: 'Plan oder Aufgabe nicht gefunden.' });
+      const tag = tage[heute] = tage[heute] || {};
+      const eintr = tag[listId] = tag[listId] || {};
+      if (erledigt === false) delete eintr[punktId];
+      else eintr[punktId] = { von: name, zeit: uhrzeit, ts: Date.now() };
+      const grenze = new Date(Date.now() - 400 * 24 * 3600 * 1000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+      Object.keys(tage).forEach(k => { if (k < grenze) delete tage[k]; });
+      await saveRaw(owner.user_id, toolName, { tage });
+    }
+
+    // Für wöchentliche/monatliche Aufgaben: wann und von wem zuletzt erledigt (neuester Tag zuerst)
+    const zuletzt = {};
+    Object.keys(tage).sort().reverse().forEach(datumKey => {
+      const t = tage[datumKey] || {};
+      Object.keys(t).forEach(pk => {
+        Object.keys(t[pk] || {}).forEach(id => {
+          zuletzt[pk] = zuletzt[pk] || {};
+          if (!zuletzt[pk][id]) zuletzt[pk][id] = { datum: datumKey, von: t[pk][id].von };
+        });
+      });
+    });
+    return res.status(200).json({ plaene, mittel: cfg.mittel || {}, heute, erledigt: tage[heute] || {}, zuletzt, meinName: name });
   }
 
   // ─── Default (auch für uebergabe/reservierung ohne action="add"): nur lesen ──
