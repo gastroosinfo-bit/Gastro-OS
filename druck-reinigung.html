@@ -14,8 +14,11 @@ body { font-family:'Segoe UI',Arial,sans-serif; background:#e9e4d8; color:#1c234
 .toolbar .brand { color:#C4A55A; font-family:Georgia,serif; letter-spacing:3px; font-size:18px; margin-right:auto; }
 .toolbar a, .toolbar button { background:linear-gradient(90deg,#9A7D3A,#C4A55A,#9A7D3A); color:#1c2340; border:none; border-radius:10px; padding:10px 20px; font-size:14px; font-weight:700; cursor:pointer; text-decoration:none; font-family:inherit; }
 .toolbar a.back { background:transparent; color:#C4A55A; border:1px solid #C4A55A; }
-.toolbar a.tab { padding:8px 14px; font-size:13px; }
-.toolbar a.tab.aktiv { outline:3px solid #fff; }
+.toolbar a.tab { padding:8px 14px; font-size:13px; background:transparent; color:#C4A55A; border:1px solid #C4A55A; }
+.toolbar a.tab:hover { background:rgba(196,165,90,.18); }
+.toolbar a.tab.aktiv { background:linear-gradient(90deg,#9A7D3A,#C4A55A,#9A7D3A); color:#1c2340; border-color:transparent; }
+.toolbar .gruppe { display:flex; gap:6px; align-items:center; }
+.toolbar .sep { width:1px; height:26px; background:rgba(196,165,90,.5); }
 .hinweis { max-width:800px; margin:14px auto 0; padding:0 16px; font-size:13px; color:#5a6a80; }
 .scroll { overflow-x:auto; padding:8px 16px 30px; }
 .sheet { width:194mm; height:281mm; background:#fff; margin:14px auto; position:relative; overflow:hidden; box-shadow:0 2px 12px rgba(0,0,0,.18); }
@@ -62,16 +65,12 @@ tr.alt td { background:#fafafa; }
 <div class="toolbar">
   <span class="brand">GASTRO-OS</span>
   <a class="back" href="/dashboard.html">&larr; Zurück</a>
-  <a class="tab" id="tab-toiletten" href="?plan=toiletten">Toiletten</a>
+  <span class="gruppe"><a class="tab" id="tab-toiletten" href="?plan=toiletten">Toiletten</a>
   <a class="tab" id="tab-kueche" href="?plan=kueche">Küche</a>
-  <a class="tab" id="tab-gastraum" href="?plan=gastraum">Gastraum</a>
-  <a class="tab aktiv" id="modus-leer" href="#" onclick="modusSetzen(false);return false;">Leeres Blatt</a>
-  <a class="tab" id="modus-voll" href="#" onclick="modusSetzen(true);return false;">Mit Einträgen</a>
-  <span id="woche-wahl" style="display:none;align-items:center;gap:6px;color:#C4A55A;font-size:13px;">Woche mit
-    <input type="date" id="woche-in" onchange="wocheAendern(this.value)" style="border-radius:6px;border:1px solid #C4A55A;padding:6px;font-family:inherit;"></span>
+  <a class="tab" id="tab-gastraum" href="?plan=gastraum">Gastraum</a></span>
   <button onclick="window.print()">Drucken</button>
 </div>
-<p class="hinweis">Aufgaben und Mittel kommen aus deinem System (Tagesgeschäft, Reinigung). „Mit Einträgen“ druckt, was dein Team digital abgehakt hat. Betrieb kannst du hier eintippen, der Browser merkt ihn sich.</p>
+<p class="hinweis">Aufgaben und Mittel kommen aus deinem System (Tagesgeschäft, Reinigung). Betrieb kannst du hier eintippen, der Browser merkt ihn sich.</p>
 <div class="scroll"><div id="blatt"></div></div>
 
 <script src="/reinigung-vorlagen.js"></script>
@@ -240,7 +239,6 @@ function wocheAendern(v) {
   if (!cfg.mittel) cfg.mittel = {};
   const p = await laden('reinigung-protokoll');
   prot = p && p.tage ? p : { tage: {} };
-  document.getElementById('woche-in').value = iso(montag);
   bauen();
 })();
 </script>
