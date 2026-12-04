@@ -209,6 +209,7 @@ table.data-table tr:nth-child(even) td { background:#faf8f4; }
       <div class="section-head"><span style="color:#d4af37;font-size:13px;font-weight:700;" id="rg-mittel-titel">Verwendete Mittel</span> <span>kommen automatisch auf den Ausdruck</span></div>
       <div class="hint" style="margin:-6px 0 10px;">Trage einmal ein, welche Reinigungs- und Desinfektionsmittel du für diesen Plan benutzt (laut Etikett). In der Liste steht bei jeder Aufgabe A, B oder C.</div>
       <div id="rg-mittel"></div>
+      <div style="margin-top:12px;"><button class="btn-add" onclick="rgSpeichern()">💾 Speichern</button> <span class="save-msg" id="rg-save-msg2">✓ Gespeichert</span></div>
     </div>
 
     <div class="section">
@@ -1868,7 +1869,7 @@ async function reinigungInit() {
   });
   rgCfg = { mittelPlan, plaene };
   rgGeladen = true;
-  rgPlan = Object.keys(rgCfg.plaene)[0] || 'toiletten';
+  rgPlan = rgCfg.plaene.toiletten ? 'toiletten' : (Object.keys(rgCfg.plaene)[0] || 'toiletten');
   const dt = document.getElementById('rg-datum'); if (dt) dt.value = heute();
   // Erster Besuch: Vorlagen sofort speichern, damit das Team die Pläne gleich sieht
   if (!(cfg.plaene && Object.keys(cfg.plaene).length)) { try { await toolSave('reinigung-daten', rgCfg); } catch (e) {} }
@@ -1887,7 +1888,8 @@ function rgRender() {
   const pn = (rgCfg.plaene[rgPlan] || {}).name || rgPlan;
   document.getElementById('rg-mittel-titel').textContent = 'Verwendete Mittel: ' + pn;
   document.getElementById('rg-aufgaben-titel').textContent = 'Aufgaben: ' + pn;
-  const keys = Object.keys(rgCfg.plaene);
+  const reihenfolge = ['toiletten','kueche','gastraum'];
+  const keys = Object.keys(rgCfg.plaene).sort((x, y) => { const i = reihenfolge.indexOf(x), j = reihenfolge.indexOf(y); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
   document.getElementById('rg-plan-tabs').innerHTML = keys.map(k => '<button class="btn-add' + (k === rgPlan ? '' : ' secondary') + '" style="' + (k === rgPlan ? '' : 'background:transparent;color:#1a6640;border:1px solid #1a6640;') + '" onclick="rgPlanWaehlen(\'' + k + '\')">' + rgEsc(rgCfg.plaene[k].name || k) + '</button>').join('');
   const plan = rgCfg.plaene[rgPlan];
   let a = '';
@@ -1924,6 +1926,7 @@ async function rgSpeichern() {
   clearTimeout(rgSaveTimer);
   await toolSave('reinigung-daten', rgCfg);
   flashSaved('rg-save-msg');
+  flashSaved('rg-save-msg2');
 }
 async function rgPlanZuruecksetzen() {
   if (!confirm('Diesen Plan wirklich auf die Vorlage zurücksetzen? Deine eigenen Änderungen an diesem Plan gehen verloren.')) return;
