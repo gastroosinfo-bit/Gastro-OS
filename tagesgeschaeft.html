@@ -200,14 +200,19 @@ table.data-table tr:nth-child(even) td { background:#faf8f4; }
   <!-- ═══════════ REINIGUNG ═══════════ -->
   <div class="tab-panel" id="panel-reinigung">
     <div class="section">
-      <div class="section-head">Verwendete Mittel <span>kommen automatisch auf den Ausdruck</span></div>
-      <div class="hint" style="margin:-6px 0 10px;">Trage einmal ein, welche Reinigungs- und Desinfektionsmittel du benutzt (laut Etikett). In den Plänen steht bei jeder Aufgabe A, B oder C.</div>
+      <div class="section-head">Welchen Plan bearbeitest du?</div>
+      <div id="rg-plan-tabs" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+      <div class="hint">Jeder Plan hat eigene Mittel und eigene Aufgaben. In der Toilette nimmst du andere Mittel als in der Küche.</div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><span style="color:#d4af37;font-size:13px;font-weight:700;" id="rg-mittel-titel">Verwendete Mittel</span> <span>kommen automatisch auf den Ausdruck</span></div>
+      <div class="hint" style="margin:-6px 0 10px;">Trage einmal ein, welche Reinigungs- und Desinfektionsmittel du für diesen Plan benutzt (laut Etikett). In der Liste steht bei jeder Aufgabe A, B oder C.</div>
       <div id="rg-mittel"></div>
     </div>
 
     <div class="section">
-      <div class="section-head">Aufgaben der Pläne</div>
-      <div id="rg-plan-tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;"></div>
+      <div class="section-head"><span style="color:#d4af37;font-size:13px;font-weight:700;" id="rg-aufgaben-titel">Aufgaben</span></div>
       <div id="rg-aufgaben"></div>
       <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
         <button class="btn-add" onclick="rgSpeichern()">💾 Speichern</button>
@@ -1843,7 +1848,7 @@ async function sbLoeschen(id) {
 }
 
 // ─── REINIGUNG (Aufgaben + Mittel pflegen, Einträge des Teams ansehen) ─────────
-let rgCfg = { mittel: {}, plaene: {} };
+let rgCfg = { mittelPlan: {}, plaene: {} };
 let rgProt = { tage: {} };
 let rgPlan = 'toiletten';
 let rgGeladen = false;
@@ -1854,10 +1859,14 @@ async function reinigungInit() {
   rgProt = await toolLoad('reinigung-protokoll');
   if (!rgProt.tage) rgProt = { tage: {} };
   const v = rgVorlage();
-  rgCfg = {
-    mittel: Object.assign({}, v.mittel, cfg.mittel || {}),
-    plaene: (cfg.plaene && Object.keys(cfg.plaene).length) ? cfg.plaene : v.plaene
-  };
+  const plaene = (cfg.plaene && Object.keys(cfg.plaene).length) ? cfg.plaene : v.plaene;
+  const mittelPlan = {};
+  Object.keys(plaene).forEach(k => {
+    // Alte Einstellung (ein gemeinsamer Satz Mittel) dient als Startwert für jeden Plan
+    const alt = (cfg.mittelPlan && cfg.mittelPlan[k]) || cfg.mittel || {};
+    mittelPlan[k] = { A: Object.assign({}, alt.A), B: Object.assign({}, alt.B), C: Object.assign({}, alt.C) };
+  });
+  rgCfg = { mittelPlan, plaene };
   rgGeladen = true;
   rgPlan = Object.keys(rgCfg.plaene)[0] || 'toiletten';
   const dt = document.getElementById('rg-datum'); if (dt) dt.value = heute();
@@ -1870,11 +1879,14 @@ function rgRender() {
   const bez = { A: 'A  Reinigung', B: 'B  Desinfektion', C: 'C  Sonstiges' };
   let h = '<div style="display:grid;grid-template-columns:110px 1fr 120px 90px 100px;gap:6px;font-size:10.5px;font-weight:700;color:#8090a8;text-transform:uppercase;margin-bottom:4px;"><span>Mittel</span><span>Produktname</span><span>Konzentration</span><span>Temperatur</span><span>Einwirkzeit</span></div>';
   ['A','B','C'].forEach(k => {
-    const m = rgCfg.mittel[k] || {};
+    const m = (rgCfg.mittelPlan[rgPlan] || {})[k] || {};
     h += '<div style="display:grid;grid-template-columns:110px 1fr 120px 90px 100px;gap:6px;margin-bottom:6px;align-items:center;"><strong style="font-size:12.5px;">' + bez[k] + '</strong>' +
       ['name','konz','temp','zeit'].map(f => '<input type="text" value="' + rgEsc(m[f] || '').replace(/"/g,'&quot;') + '" oninput="rgMittelAendern(\'' + k + '\',\'' + f + '\',this.value)" style="border:1px solid #e0d8c8;border-radius:6px;padding:7px 9px;font-size:12.5px;width:100%;">').join('') + '</div>';
   });
   box.innerHTML = h;
+  const pn = (rgCfg.plaene[rgPlan] || {}).name || rgPlan;
+  document.getElementById('rg-mittel-titel').textContent = 'Verwendete Mittel: ' + pn;
+  document.getElementById('rg-aufgaben-titel').textContent = 'Aufgaben: ' + pn;
   const keys = Object.keys(rgCfg.plaene);
   document.getElementById('rg-plan-tabs').innerHTML = keys.map(k => '<button class="btn-add' + (k === rgPlan ? '' : ' secondary') + '" style="' + (k === rgPlan ? '' : 'background:transparent;color:#1a6640;border:1px solid #1a6640;') + '" onclick="rgPlanWaehlen(\'' + k + '\')">' + rgEsc(rgCfg.plaene[k].name || k) + '</button>').join('');
   const plan = rgCfg.plaene[rgPlan];
@@ -1894,7 +1906,7 @@ function rgRender() {
   rgVerlaufRender();
 }
 function rgPlanWaehlen(k) { rgPlan = k; rgRender(); }
-function rgMittelAendern(k, f, v) { rgCfg.mittel[k] = rgCfg.mittel[k] || {}; rgCfg.mittel[k][f] = v; }
+function rgMittelAendern(k, f, v) { const mp = rgCfg.mittelPlan[rgPlan] = rgCfg.mittelPlan[rgPlan] || {}; mp[k] = mp[k] || {}; mp[k][f] = v; }
 function rgAufgabeAendern(ai, ti, v) { rgCfg.plaene[rgPlan].abschnitte[ai].aufgaben[ti].text = v; }
 function rgMittelWaehlen(ai, ti, v) { rgCfg.plaene[rgPlan].abschnitte[ai].aufgaben[ti].mittel = v; }
 function rgAufgabeLoeschen(ai, ti) { rgCfg.plaene[rgPlan].abschnitte[ai].aufgaben.splice(ti, 1); rgRender(); }

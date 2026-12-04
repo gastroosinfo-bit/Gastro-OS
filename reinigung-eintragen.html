@@ -121,7 +121,7 @@ function esc(s) { const d = document.createElement('div'); d.textContent = s == 
 function datumKurz(iso) { const p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '.' + p[1] + '.' : ''; }
 
 let tCode = null, tPin = null, tName = null;
-let daten = { plaene: {}, mittel: {}, erledigt: {}, zuletzt: {} };
+let daten = { plaene: {}, mittel: {}, mittelPlan: {}, erledigt: {}, zuletzt: {} };
 let aktuellerPlan = null;
 
 const urlParams = new URLSearchParams(window.location.search);
@@ -173,7 +173,7 @@ async function pinPruefenMitWert(pin, stillLaden) {
       return;
     }
     const d = await res.json();
-    daten = { plaene: d.plaene || {}, mittel: d.mittel || {}, erledigt: d.erledigt || {}, zuletzt: d.zuletzt || {} };
+    daten = { plaene: d.plaene || {}, mittel: d.mittel || {}, mittelPlan: d.mittelPlan || {}, erledigt: d.erledigt || {}, zuletzt: d.zuletzt || {} };
     tName = d.meinName;
     localStorage.setItem('gastroos_team_pin', pin);
     document.getElementById('pin-screen').style.display = 'none';
@@ -201,7 +201,7 @@ function mittelText() {
   const bez = { A: 'Reinigung', B: 'Desinfektion', C: 'Sonstiges' };
   const zeilen = [];
   ['A', 'B', 'C'].forEach(k => {
-    const m = daten.mittel[k];
+    const m = ((daten.mittelPlan || {})[aktuellerPlan] || daten.mittel || {})[k];
     if (m && m.name) {
       const teile = [m.name];
       if (m.konz) teile.push('Konzentration ' + m.konz);
