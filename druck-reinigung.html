@@ -208,7 +208,7 @@ function bauen() {
     const m = k.match(/^m([ABC])(name|konz|temp|zeit)$/);
     const key = k === 'betrieb' ? 'druck-betrieb' : 'druck-' + planKey + '-' + k;
     if (alt[k]) el.value = alt[k];
-    else if (m) el.value = ((((cfg.mittelPlan || {})[planKey]) || cfg.mittel || {})[m[1]] || {})[m[2]] || ls(key);
+    else if (m) { const sys = ((cfg.mittelPlan || {})[planKey]) || cfg.mittel || null; el.value = sys ? (((sys[m[1]] || {})[m[2]]) || '') : ls(key); }
     else el.value = ls(key);
     el.addEventListener('input', () => ls(key, el.value));
   });

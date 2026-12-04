@@ -219,7 +219,7 @@ table.data-table tr:nth-child(even) td { background:#faf8f4; }
         <button class="btn-del" onclick="rgPlanZuruecksetzen()">Diesen Plan auf Vorlage zurücksetzen</button>
         <span class="save-msg" id="rg-save-msg">✓ Gespeichert</span>
       </div>
-      <div class="hint">Dein Team sieht die Aufgaben nach dem Speichern sofort auf dem Handy (Team-Zugang, Reinigung) und hakt sie dort ab.</div>
+      <div class="hint">Änderungen werden automatisch gespeichert. Dein Team sieht die Aufgaben sofort auf dem Handy (Team-Zugang, Reinigung) und hakt sie dort ab.</div>
     </div>
 
     <div class="section">
@@ -1906,18 +1906,22 @@ function rgRender() {
   rgVerlaufRender();
 }
 function rgPlanWaehlen(k) { rgPlan = k; rgRender(); }
-function rgMittelAendern(k, f, v) { const mp = rgCfg.mittelPlan[rgPlan] = rgCfg.mittelPlan[rgPlan] || {}; mp[k] = mp[k] || {}; mp[k][f] = v; }
-function rgAufgabeAendern(ai, ti, v) { rgCfg.plaene[rgPlan].abschnitte[ai].aufgaben[ti].text = v; }
-function rgMittelWaehlen(ai, ti, v) { rgCfg.plaene[rgPlan].abschnitte[ai].aufgaben[ti].mittel = v; }
-function rgAufgabeLoeschen(ai, ti) { rgCfg.plaene[rgPlan].abschnitte[ai].aufgaben.splice(ti, 1); rgRender(); }
+let rgSaveTimer = null;
+function rgAutoSpeichern() { clearTimeout(rgSaveTimer); rgSaveTimer = setTimeout(() => { rgSpeichern(); }, 800); }
+function rgMittelAendern(k, f, v) { rgAutoSpeichern(); const mp = rgCfg.mittelPlan[rgPlan] = rgCfg.mittelPlan[rgPlan] || {}; mp[k] = mp[k] || {}; mp[k][f] = v; }
+function rgAufgabeAendern(ai, ti, v) { rgAutoSpeichern(); rgCfg.plaene[rgPlan].abschnitte[ai].aufgaben[ti].text = v; }
+function rgMittelWaehlen(ai, ti, v) { rgAutoSpeichern(); rgCfg.plaene[rgPlan].abschnitte[ai].aufgaben[ti].mittel = v; }
+function rgAufgabeLoeschen(ai, ti) { rgCfg.plaene[rgPlan].abschnitte[ai].aufgaben.splice(ti, 1); rgRender(); rgAutoSpeichern(); }
 function rgAufgabeHinzufuegen(ai) {
   const el = document.getElementById('rg-neu-' + ai);
   const text = (el.value || '').trim();
   if (!text) return;
   rgCfg.plaene[rgPlan].abschnitte[ai].aufgaben.push({ id: 'n' + Date.now(), text, mittel: 'A' });
   rgRender();
+  rgAutoSpeichern();
 }
 async function rgSpeichern() {
+  clearTimeout(rgSaveTimer);
   await toolSave('reinigung-daten', rgCfg);
   flashSaved('rg-save-msg');
 }
