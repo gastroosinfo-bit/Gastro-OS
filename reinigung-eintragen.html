@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reinigung – GASTRO-OS</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Reinigung">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+<script>
+  (function() {
+    var code = new URLSearchParams(window.location.search).get('u');
+    if (code) {
+      document.write('<link rel="manifest" href="/api/manifest?type=reinigung&code=' + encodeURIComponent(code) + '">');
+    } else {
+      
+    }
+  })();
+</script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Segoe UI',Arial,sans-serif; background:#f5f0e8 url('/bg-restaurant.jpg') center top / cover no-repeat; color:#1a2a4a; min-height:100vh; }
+.header{background:#1a2a4a;padding:14px 40px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 12px rgba(0,0,0,0.3)}
+.brand{font-family:Georgia,serif;font-size:20px;color:#d4af37;letter-spacing:3px;font-weight:normal}
+.gold-bar { height:3px; background:linear-gradient(90deg,#1a2a4a,#d4af37,#1a2a4a); }
+.wrap { max-width:560px; margin:0 auto; padding:28px 24px 60px; }
+.tool-label { font-size:11px; color:#d4af37; letter-spacing:2px; text-transform:uppercase; font-weight:600; margin-bottom:4px; }
+.tool-title { font-family:Georgia,serif; font-size:22px; color:#1a2a4a; margin-bottom:4px; }
+.tool-sub { font-size:13px; color:#5a6a80; margin-bottom:20px; }
+
+.section { background:#fff; border:1px solid #e8dfc8; border-radius:10px; padding:22px 26px; margin-bottom:20px; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
+.section-head { background:#1a2a4a; color:#d4af37; font-size:13px; font-weight:700; letter-spacing:1px; padding:10px 14px; border-radius:6px; margin-bottom:16px; }
+
+.field-group { display:flex; flex-direction:column; gap:5px; margin-bottom:14px; }
+.field-group label { font-size:11px; font-weight:700; color:#8090a8; text-transform:uppercase; letter-spacing:0.5px; }
+.field-group input { border:1px solid #e0d8c8; border-radius:6px; padding:9px 10px; font-size:13.5px; color:#1a2a4a; background:#eaf2ff; font-family:inherit; width:100%; }
+.field-group input:focus { outline:none; border-color:#d4af37; background:#fff; }
+.grid2 { display:grid; grid-template-columns:1fr auto; gap:14px; align-items:end; }
+
+.btn-add { background:#1a6640; color:#fff; border:none; padding:10px 20px; border-radius:6px; font-size:13px; font-weight:600; cursor:pointer; transition:all 0.2s; }
+.btn-add:hover { background:#d4af37; color:#1a2a4a; }
+.btn-add.secondary { background:transparent; color:#1a6640; border:1px solid #1a6640; }
+.btn-add.secondary:hover { background:#1a6640; color:#fff; }
+.save-msg { font-size:12px; color:#4aaa60; margin-left:10px; display:none; }
+.error-msg { font-size:12.5px; color:#c0392b; margin-top:8px; display:none; }
+
+.pin-screen { text-align:center; padding:40px 20px; }
+.pin-input { font-size:24px; letter-spacing:8px; text-align:center; width:160px; padding:12px; border:2px solid #d4af37; border-radius:8px; margin:16px auto; display:block; }
+
+.geraet-zeile { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid #f0e8d4; }
+.geraet-zeile:last-child { border-bottom:none; }
+.geraet-name { flex:1; font-size:13.5px; font-weight:600; }
+.geraet-zeile input[type=number] { width:90px; text-align:center; }
+.geraet-zeile label { display:flex; align-items:center; gap:6px; font-size:12px; color:#3a5578; white-space:nowrap; }
+
+.footer-brand { background:#1a2a4a; margin-top:48px; padding:14px 40px; text-align:center; font-size:11px; color:#8090a8; letter-spacing:1px; }
+.footer-brand strong { color:#d4af37; }
+
+.plan-tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+.plan-tab { flex:1; min-width:90px; background:#fff; color:#1a2a4a; border:2px solid #d4af37; border-radius:8px; padding:10px 8px; font-size:13.5px; font-weight:700; cursor:pointer; font-family:inherit; }
+.plan-tab.aktiv { background:#d4af37; }
+.abschnitt-titel { font-size:12px; font-weight:700; color:#9A7D3A; text-transform:uppercase; letter-spacing:1px; margin:16px 0 6px; }
+.task { display:flex; align-items:flex-start; gap:12px; padding:11px 0; border-bottom:1px solid #f0e8d4; cursor:pointer; }
+.task:last-child { border-bottom:none; }
+.task input[type=checkbox] { width:22px; height:22px; margin-top:1px; accent-color:#1a6640; flex-shrink:0; }
+.task-text { flex:1; font-size:14px; font-weight:600; }
+.task-meta { display:block; font-size:11.5px; font-weight:400; color:#5a6a80; margin-top:2px; }
+.task.fertig .task-text { color:#1a6640; }
+.mittel-box { background:#fff8e0; border:1px solid #d4af37; border-radius:8px; padding:10px 14px; font-size:12.5px; margin-bottom:14px; line-height:1.6; }
+</style>
+</head>
+<body>
+
+<a href="team-zugang.html" id="btn-zurueck-team" style="display:none;position:fixed;bottom:18px;left:18px;background:#1a2a4a;color:#d4af37;border:1px solid #d4af37;padding:10px 18px;border-radius:24px;font-size:13px;font-weight:700;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,0.3);z-index:50;">← Zurück zur Übersicht</a>
+
+<div class="header">
+  <span class="brand">GASTRO-OS</span>
+</div>
+<div class="gold-bar"></div>
+
+<div class="wrap">
+  <div class="tool-label">Toolbox · Intern</div>
+  <div class="tool-title">🧽 Reinigung</div>
+  <div class="tool-sub" id="tool-sub-text">Wird geladen …</div>
+
+  <div id="pin-screen" class="section pin-screen" style="display:none;">
+    <div style="font-size:15px;margin-bottom:6px;">Bitte PIN eingeben</div>
+    <input type="password" inputmode="numeric" maxlength="4" class="pin-input" id="pin-input" placeholder="••••">
+    <button class="btn-add" onclick="pinPruefen()">Entsperren</button>
+    <div class="error-msg" id="pin-error">Falsche PIN, bitte nochmal versuchen.</div>
+  </div>
+
+  <div id="mitarbeiter-bereich" style="display:none;">
+    <div class="plan-tabs" id="plan-tabs"></div>
+    <div class="section">
+      <div class="section-head" id="plan-titel">Reinigungsplan</div>
+      <div class="mittel-box" id="mittel-box" style="display:none;"></div>
+      <div id="aufgaben-liste"></div>
+      <div class="error-msg" id="keine-plaene">Der Chef hat noch keinen Reinigungsplan angelegt. Bitte den Chef, ihn unter Tagesgeschäft, Reinigung einzurichten.</div>
+      <div class="save-msg" id="save-msg" style="margin:10px 0 0;">✓ Gespeichert</div>
+    </div>
+    <button class="btn-add secondary" onclick="mitarbeiterAbmelden()" style="font-size:11.5px;padding:6px 12px;">🚪 Abmelden</button>
+  </div>
+</div>
+
+<div class="footer-brand"><strong>GASTRO-OS</strong> &nbsp;·&nbsp; System · Strategie · Erfolg</div>
+
+<script>
+function flashSaved(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 1500);
+}
+function esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+function datumKurz(iso) { const p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '.' + p[1] + '.' : ''; }
+
+let tCode = null, tPin = null, tName = null;
+let daten = { plaene: {}, mittel: {}, erledigt: {}, zuletzt: {} };
+let aktuellerPlan = null;
+
+const urlParams = new URLSearchParams(window.location.search);
+const codeAusUrl = urlParams.get('u');
+tCode = codeAusUrl || localStorage.getItem('gastroos_re_code') || localStorage.getItem('gastroos_team_code');
+
+if (!tCode) {
+  document.getElementById('tool-sub-text').textContent = 'Dieser Link ist unvollständig — bitte den Chef nach dem richtigen Link fragen.';
+} else {
+  if (codeAusUrl) localStorage.setItem('gastroos_re_code', codeAusUrl);
+  const gespeichertePin = localStorage.getItem('gastroos_team_pin');
+  if (gespeichertePin) pinPruefenMitWert(gespeichertePin, true);
+  else zeigePinScreen();
+}
+
+function zeigePinScreen() {
+  document.getElementById('tool-sub-text').textContent = 'Gib deine persönliche PIN ein, um Reinigungsaufgaben abzuhaken.';
+  document.getElementById('pin-screen').style.display = 'block';
+  document.getElementById('pin-input').focus();
+}
+
+window.pinPruefen = function() {
+  const pin = document.getElementById('pin-input').value.trim();
+  if (pin.length !== 4) return;
+  pinPruefenMitWert(pin, false);
+};
+
+async function api(extra) {
+  const res = await fetch('/api/buch-public', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.assign({ code: tCode, pin: tPin, bookType: 'reinigung' }, extra || {}))
+  });
+  return res;
+}
+
+async function pinPruefenMitWert(pin, stillLaden) {
+  tPin = pin;
+  try {
+    const res = await api();
+    if (!res.ok) {
+      let fehlertext = 'Falsche PIN, bitte nochmal versuchen.';
+      try { const f = await res.json(); if (f && f.error) fehlertext = f.error; } catch (e) {}
+      if (!stillLaden) {
+        const errEl = document.getElementById('pin-error');
+        errEl.textContent = fehlertext;
+        errEl.style.display = 'block';
+      } else { zeigePinScreen(); }
+      return;
+    }
+    const d = await res.json();
+    daten = { plaene: d.plaene || {}, mittel: d.mittel || {}, erledigt: d.erledigt || {}, zuletzt: d.zuletzt || {} };
+    tName = d.meinName;
+    localStorage.setItem('gastroos_team_pin', pin);
+    document.getElementById('pin-screen').style.display = 'none';
+    document.getElementById('pin-error').style.display = 'none';
+    document.getElementById('tool-sub-text').textContent = 'Hallo, ' + (tName || '') + '! Hake hier die erledigten Aufgaben ab.';
+    document.getElementById('mitarbeiter-bereich').style.display = 'block';
+    const btnZurueck = document.getElementById('btn-zurueck-team');
+    if (btnZurueck) { btnZurueck.href = 'team-zugang.html?u=' + tCode; btnZurueck.style.display = 'inline-block'; }
+    const keys = Object.keys(daten.plaene);
+    if (!aktuellerPlan || !daten.plaene[aktuellerPlan]) aktuellerPlan = keys[0] || null;
+    render();
+  } catch (e) {
+    if (!stillLaden) document.getElementById('pin-error').style.display = 'block';
+  }
+}
+
+window.mitarbeiterAbmelden = function() {
+  localStorage.removeItem('gastroos_team_pin');
+  document.getElementById('mitarbeiter-bereich').style.display = 'none';
+  document.getElementById('pin-input').value = '';
+  zeigePinScreen();
+};
+
+function mittelText() {
+  const bez = { A: 'Reinigung', B: 'Desinfektion', C: 'Sonstiges' };
+  const zeilen = [];
+  ['A', 'B', 'C'].forEach(k => {
+    const m = daten.mittel[k];
+    if (m && m.name) {
+      const teile = [m.name];
+      if (m.konz) teile.push('Konzentration ' + m.konz);
+      if (m.temp) teile.push(m.temp);
+      if (m.zeit) teile.push('Einwirkzeit ' + m.zeit);
+      zeilen.push('<strong>' + k + ' ' + bez[k] + ':</strong> ' + teile.map(esc).join(', '));
+    }
+  });
+  return zeilen.join('<br>');
+}
+
+function render() {
+  const keys = Object.keys(daten.plaene);
+  const tabs = document.getElementById('plan-tabs');
+  const liste = document.getElementById('aufgaben-liste');
+  if (!keys.length) {
+    tabs.innerHTML = ''; liste.innerHTML = '';
+    document.getElementById('keine-plaene').style.display = 'block';
+    return;
+  }
+  document.getElementById('keine-plaene').style.display = 'none';
+  tabs.innerHTML = keys.map(k => '<button class="plan-tab' + (k === aktuellerPlan ? ' aktiv' : '') + '" onclick="planWaehlen(\'' + k + '\')">' + esc(daten.plaene[k].name || k) + '</button>').join('');
+  const plan = daten.plaene[aktuellerPlan];
+  document.getElementById('plan-titel').textContent = 'Reinigungsplan ' + (plan.name || '');
+  const mt = mittelText();
+  const mb = document.getElementById('mittel-box');
+  if (mt) { mb.innerHTML = mt; mb.style.display = 'block'; } else { mb.style.display = 'none'; }
+  const heute = daten.erledigt[aktuellerPlan] || {};
+  const zuletztPlan = daten.zuletzt[aktuellerPlan] || {};
+  let h = '';
+  (plan.abschnitte || []).forEach(a => {
+    if (!(a.aufgaben || []).length) return;
+    h += '<div class="abschnitt-titel">' + esc(a.name) + '</div>';
+    a.aufgaben.forEach(t => {
+      const e = heute[t.id];
+      const z = zuletztPlan[t.id];
+      let meta = '';
+      if (t.mittel && t.mittel !== '–') meta += 'Mittel ' + esc(t.mittel);
+      if (e) meta += (meta ? ' · ' : '') + '✓ heute ' + esc(e.zeit) + ' Uhr, ' + esc(e.von);
+      else if (z && a.id !== 'taeglich') meta += (meta ? ' · ' : '') + 'zuletzt ' + datumKurz(z.datum) + ' (' + esc(z.von) + ')';
+      h += '<label class="task' + (e ? ' fertig' : '') + '"><input type="checkbox" ' + (e ? 'checked' : '') + ' onchange="abhaken(\'' + esc(t.id) + '\', this)">' +
+        '<span class="task-text">' + esc(t.text) + '<span class="task-meta">' + meta + '</span></span></label>';
+    });
+  });
+  liste.innerHTML = h || '<div class="error-msg" style="display:block;">In diesem Plan gibt es noch keine Aufgaben.</div>';
+}
+
+window.planWaehlen = function(k) { aktuellerPlan = k; render(); };
+
+window.abhaken = async function(taskId, cb) {
+  const wert = cb.checked;
+  cb.disabled = true;
+  try {
+    const res = await api({ action: 'abhaken', listId: aktuellerPlan, punktId: taskId, erledigt: wert });
+    if (!res.ok) { cb.checked = !wert; alert('Speichern fehlgeschlagen.'); cb.disabled = false; return; }
+    const d = await res.json();
+    daten.erledigt = d.erledigt || {}; daten.zuletzt = d.zuletzt || {};
+    flashSaved('save-msg');
+    render();
+  } catch (e) { cb.checked = !wert; cb.disabled = false; alert('Keine Verbindung.'); }
+};
+</script>
+</body>
+</html>

@@ -65,63 +65,67 @@ tr.alt td { background:#fafafa; }
   <a class="tab" id="tab-toiletten" href="?plan=toiletten">Toiletten</a>
   <a class="tab" id="tab-kueche" href="?plan=kueche">Küche</a>
   <a class="tab" id="tab-gastraum" href="?plan=gastraum">Gastraum</a>
+  <a class="tab aktiv" id="modus-leer" href="#" onclick="modusSetzen(false);return false;">Leeres Blatt</a>
+  <a class="tab" id="modus-voll" href="#" onclick="modusSetzen(true);return false;">Mit Einträgen</a>
+  <span id="woche-wahl" style="display:none;align-items:center;gap:6px;color:#C4A55A;font-size:13px;">Woche mit
+    <input type="date" id="woche-in" onchange="wocheAendern(this.value)" style="border-radius:6px;border:1px solid #C4A55A;padding:6px;font-family:inherit;"></span>
   <button onclick="window.print()">Drucken</button>
 </div>
-<p class="hinweis">Betrieb, Woche und die verwendeten Mittel kannst du vor dem Drucken hier eintippen. Der Browser merkt sich deine Eingaben für das nächste Mal.</p>
+<p class="hinweis">Aufgaben und Mittel kommen aus deinem System (Tagesgeschäft, Reinigung). „Mit Einträgen“ druckt, was dein Team digital abgehakt hat. Betrieb kannst du hier eintippen, der Browser merkt ihn sich.</p>
 <div class="scroll"><div id="blatt"></div></div>
 
+<script src="/reinigung-vorlagen.js"></script>
 <script>
-const PLAENE = {
-  kueche: {
-    titel: 'Reinigungsplan Küche',
-    abschnitte: [
-      ['Täglich', [['Arbeitsflächen und Schneidebretter desinfizieren','A+B'],['Herd, Pfannen, Fritteuse, Grill reinigen','A'],['Spülbecken und Armaturen reinigen','A'],['Geräte außen abwischen (Ofen, Mixer, Schneider)','A'],['Küchenboden kehren und feucht wischen','A'],['Mülleimer leeren und reinigen','A'],['Lappen und Schwämme wechseln','–'],['Kühlschrank-Griffe und Türen abwischen','A+B']]],
-      ['Wöchentlich', [['Kühlschränke innen reinigen, Daten prüfen','A'],['Tiefkühler und Kühlzelle prüfen, Eis entfernen','A'],['Fliesen und Spritzwand reinigen','A'],['Bodenabläufe und Fettabscheider reinigen','A'],['Regale und Lagerbereich reinigen','A']]],
-      ['Monatlich', [['Abzugshaube und Fettfilter reinigen','A'],['Backofen und Kombidämpfer tiefenreinigen','A'],['Eismaschine, Spülmaschine entkalken','C'],['Wände, Decken und Lampen reinigen','A']]]
-    ],
-    hinweis: 'Desinfektionsmittel: Einwirkzeit des Herstellers beachten, danach abspülen.',
-    fuss: 'Mittel nach Herstellerangabe verwenden, Lebensmittelbereiche nach der Reinigung klar spülen.'
-  },
-  gastraum: {
-    titel: 'Reinigungsplan Gastraum',
-    abschnitte: [
-      ['Täglich', [['Tische und Stühle abwischen','A'],['Theke und Kassenbereich reinigen','A+B'],['Speisekarten und Menüständer abwischen','B'],['Boden saugen / kehren und feucht wischen','A'],['Fenster, Glastüren, Spiegel säubern','A'],['Eingangsbereich und Terrasse kehren','–'],['Mülleimer leeren','–'],['Salz, Pfeffer, Zucker, Servietten auffüllen','–']]],
-      ['Wöchentlich', [['Polster und Sitzbänke absaugen','–'],['Fußleisten und Heizkörper abwischen','A'],['Deko und Regale abstauben','–'],['Getränkeschrank und Kaffeemaschine reinigen','A+B'],['Garderobe und Schirmständer reinigen','A']]],
-      ['Monatlich', [['Fenster innen und außen gründlich reinigen','A'],['Lampen, Lüftungsgitter, Decke abstauben','–'],['Vorhänge und Teppiche reinigen','C'],['Pflanzen pflegen','–']]]
-    ],
-    hinweis: 'Schäden oder Defekte am Inventar: Leitung informieren.',
-    fuss: 'Mittel nach Herstellerangabe verwenden.'
-  },
-  toiletten: {
-    titel: 'Reinigungsplan Toiletten',
-    taeglich: ['WC / Urinal (A+B)','Waschbecken (A)','Spiegel (A)','Türgriffe, Schalter (B)','Boden wischen (A)','Mülleimer leeren','Papier, Seife auffüllen','Lüften / Fenster'],
-    selten: [['Fliesen und Wände abwischen (wöchentlich)','A'],['Abflüsse und Siphon reinigen (wöchentlich)','A'],['Spender und Halterungen reinigen (wöchentlich)','A'],['Bürsten und Putzutensilien reinigen / tauschen (wöchentlich)','A+B'],['Fugen und Silikon prüfen (monatlich)','A'],['Lüftungsgitter reinigen (monatlich)','A'],['Leuchten und Decke abstauben (monatlich)','A']],
-    fuss: 'Mittel nach Herstellerangabe verwenden. Bei Mängeln (defekt, verstopft) die Leitung informieren.'
-  }
-};
 const TAGE = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+const HINWEIS = {
+  kueche: ['Desinfektionsmittel: Einwirkzeit des Herstellers beachten, danach abspülen.', 'Mittel nach Herstellerangabe verwenden, Lebensmittelbereiche nach der Reinigung klar spülen.'],
+  gastraum: ['Schäden oder Defekte am Inventar: Leitung informieren.', 'Mittel nach Herstellerangabe verwenden.'],
+  toiletten: ['', 'Mittel nach Herstellerangabe verwenden. Bei Mängeln (defekt, verstopft) die Leitung informieren.']
+};
 
 function ls(k, v) {
   try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) {}
   return '';
 }
-function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+function iso(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function fmt(d) { return String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + d.getFullYear(); }
-function wochenGrenzen() {
-  const h = new Date(); const wt = (h.getDay() + 6) % 7;
-  const mo = new Date(h); mo.setDate(h.getDate() - wt);
-  const so = new Date(mo); so.setDate(mo.getDate() + 6);
-  return [fmt(mo), fmt(so)];
+function kurz(d) { return String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0') + '.'; }
+function montagVon(d) { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); x.setHours(12,0,0,0); return x; }
+function initialen(n) { return String(n || '').trim().split(/\s+/).map(w => w.charAt(0).toUpperCase()).join(''); }
+
+const params = new URLSearchParams(location.search);
+const planKey = ['toiletten','kueche','gastraum'].includes(params.get('plan')) ? params.get('plan') : 'toiletten';
+document.getElementById('tab-' + planKey).classList.add('aktiv');
+
+let cfg = { mittel: {}, plaene: {} };
+let prot = { tage: {} };
+let mitEintraegen = false;
+let montag = montagVon(new Date());
+
+async function laden(tool) {
+  try { const r = await fetch('/api/tool-data?tool=' + encodeURIComponent(tool)); if (!r.ok) return {}; const d = await r.json(); return (d && d.data) ? d.data : {}; } catch (e) { return {}; }
+}
+function planDaten() {
+  const v = window.REINIGUNG_VORLAGEN || { plaene: {}, mittel: {} };
+  const p = (cfg.plaene && cfg.plaene[planKey]) || v.plaene[planKey];
+  return p || { name: '', abschnitte: [] };
+}
+function mittelSuffix(t) { return (t.mittel && t.mittel !== '–') ? ' (' + t.mittel + ')' : ''; }
+
+function eintrag(i, taskId) {
+  const d = new Date(montag); d.setDate(d.getDate() + i);
+  const tag = (prot.tage || {})[iso(d)];
+  return tag && tag[planKey] && tag[planKey][taskId] ? tag[planKey][taskId] : null;
+}
+function tagPersonen(i, ids) {
+  const namen = [], zeiten = [];
+  ids.forEach(id => { const e = eintrag(i, id); if (e) { if (!namen.includes(e.von)) namen.push(e.von); zeiten.push(e.zeit); } });
+  zeiten.sort();
+  return { namen, zeit: zeiten[0] || '' };
 }
 
-const plan = (new URLSearchParams(location.search).get('plan') || 'toiletten');
-const P = PLAENE[plan] || PLAENE.toiletten;
-const planKey = PLAENE[plan] ? plan : 'toiletten';
-document.getElementById('tab-' + planKey).classList.add('aktiv');
-document.title = P.titel + ' drucken – GASTRO-OS';
-
 function inp(k, extra) { return '<input data-k="' + k + '" ' + (extra || '') + '>'; }
-
 function mittelKasten() {
   const zeilen = [['A','Reinigung'],['B','Desinfektion'],['C','Sonstiges']];
   let h = '<div class="lab">Verwendete Mittel (laut Herstellerangabe eintragen)</div><table class="mittel"><colgroup><col style="width:27mm"><col><col style="width:30mm"><col style="width:22mm"><col style="width:22mm"></colgroup>' +
@@ -131,7 +135,6 @@ function mittelKasten() {
   });
   return h + '</table>';
 }
-
 function kopf(titel, sub) {
   return '<div class="bar"><img src="/icon-512.png" alt="GASTRO-OS"><div class="t"><b>' + esc(titel) + '</b><span>' + sub + '</span></div><div class="r">GASTRO-OS</div></div>' +
     '<div class="fields"><label class="f1">Betrieb: ' + inp('betrieb') + '</label><label class="f2">Woche vom: ' + inp('von') + '</label><label class="f3">bis: ' + inp('bis') + '</label></div>';
@@ -142,42 +145,88 @@ function kontrolle() {
 }
 
 function bauen() {
+  const P = planDaten();
+  const titel = 'Reinigungsplan ' + (P.name || '');
+  const ab = P.abschnitte || [];
   let h = '<div class="sheet">';
   if (planKey === 'toiletten') {
-    h += kopf(P.titel, 'Wochenblatt mit Unterschrift pro Tag') + mittelKasten();
-    const n = P.taeglich.length;
+    const tag = ab.find(a => a.id === 'taeglich') || ab[0] || { aufgaben: [] };
+    const rest = ab.filter(a => a !== tag);
+    const tasks = tag.aufgaben || [];
+    const n = tasks.length;
+    const ids = tasks.map(t => t.id);
+    h += kopf(titel, 'Wochenblatt mit Unterschrift pro Tag') + mittelKasten();
     h += '<div style="height:3mm"></div><table class="rot"><colgroup><col style="width:14mm"><col style="width:38mm"><col style="width:14mm">' + '<col>'.repeat(n) + '</colgroup>';
-    h += '<tr><th class="l v"><div>Tag</div></th><th class="v"><div>Name / Unterschrift</div></th><th class="v"><div>Uhrzeit</div></th>' + P.taeglich.map(t => '<th class="v"><div>' + esc(t) + '</div></th>').join('') + '</tr>';
-    TAGE.forEach(t => {
-      h += '<tr><td class="tag">' + t.slice(0,2) + '</td><td></td><td></td>' + '<td></td>'.repeat(n) + '</tr>';
+    h += '<tr><th class="l v"><div>Tag</div></th><th class="v"><div>Name / Unterschrift</div></th><th class="v"><div>Uhrzeit</div></th>' + tasks.map(t => '<th class="v"><div>' + esc(t.text + mittelSuffix(t)) + '</div></th>').join('') + '</tr>';
+    TAGE.forEach((t, i) => {
+      let name = '', zeit = '', haken = tasks.map(() => '');
+      if (mitEintraegen) {
+        const pz = tagPersonen(i, ids); name = pz.namen.join(', '); zeit = pz.zeit ? pz.zeit : '';
+        haken = tasks.map(tk => eintrag(i, tk.id) ? '✓' : '');
+      }
+      h += '<tr><td class="tag">' + t.slice(0,2) + '</td><td>' + esc(name) + '</td><td>' + esc(zeit) + '</td>' + haken.map(x => '<td>' + x + '</td>').join('') + '</tr>';
       h += '<tr class="tagend"><td></td><td></td><td></td>' + '<td></td>'.repeat(n) + '</tr>';
     });
     h += '</table>';
+    const selten = [];
+    rest.forEach(a => (a.aufgaben || []).forEach(t => selten.push({ t, art: a.name.toLowerCase() })));
     h += '<div class="lab" style="margin-top:4mm">Wöchentliche und monatliche Aufgaben</div><table><colgroup><col style="width:78mm"><col style="width:14mm"><col style="width:26mm"><col></colgroup>' +
       '<tr><th class="l">Aufgabe</th><th>Mittel</th><th>Datum</th><th>Name / Unterschrift</th></tr>' +
-      P.selten.map((s, i) => '<tr' + (i % 2 ? ' class="alt"' : '') + '><td class="l">' + esc(s[0]) + '</td><td>' + esc(s[1]) + '</td><td></td><td></td></tr>').join('') + '</table>';
-    h += kontrolle() + fuss(P.fuss);
+      selten.map((s, i) => {
+        let dat = '', von = '';
+        if (mitEintraegen) { for (let d = 6; d >= 0; d--) { const e = eintrag(d, s.t.id); if (e) { const dd = new Date(montag); dd.setDate(dd.getDate() + d); dat = kurz(dd); von = e.von; break; } } }
+        return '<tr' + (i % 2 ? ' class="alt"' : '') + '><td class="l">' + esc(s.t.text + ' (' + s.art + ')') + '</td><td>' + esc(s.t.mittel || '') + '</td><td>' + dat + '</td><td>' + esc(von) + '</td></tr>';
+      }).join('') + '</table>';
+    h += kontrolle() + fuss(HINWEIS.toiletten[1]);
   } else {
-    h += kopf(P.titel, 'Wochenblatt zum Abhaken') + mittelKasten();
+    h += kopf(titel, 'Wochenblatt zum Abhaken') + mittelKasten();
     h += '<div style="height:3mm"></div><table><colgroup><col><col style="width:16mm">' + '<col style="width:11mm">'.repeat(7) + '</colgroup><tr><th class="l">Aufgabe</th><th>Mittel</th><th>Mo</th><th>Di</th><th>Mi</th><th>Do</th><th>Fr</th><th>Sa</th><th>So</th></tr>';
-    P.abschnitte.forEach(a => {
-      h += '<tr class="sec"><td colspan="9">' + esc(a[0]) + '</td></tr>';
-      a[1].forEach((t, i) => { h += '<tr' + (i % 2 ? ' class="alt"' : '') + '><td class="l">' + esc(t[0]) + '</td><td>' + esc(t[1]) + '</td>' + '<td></td>'.repeat(7) + '</tr>'; });
+    const alleIds = [];
+    ab.forEach(a => {
+      h += '<tr class="sec"><td colspan="9">' + esc(a.name) + '</td></tr>';
+      (a.aufgaben || []).forEach((t, i) => {
+        alleIds.push(t.id);
+        let zellen = '';
+        for (let d = 0; d < 7; d++) zellen += '<td>' + (mitEintraegen && eintrag(d, t.id) ? '✓' : '') + '</td>';
+        h += '<tr' + (i % 2 ? ' class="alt"' : '') + '><td class="l">' + esc(t.text) + '</td><td>' + esc(t.mittel || '') + '</td>' + zellen + '</tr>';
+      });
     });
-    h += '<tr><td class="l">Kürzel / Name</td><td></td>' + '<td></td>'.repeat(7) + '</tr></table>';
-    h += '<p class="note">' + esc(P.hinweis) + '</p>' + kontrolle() + fuss(P.fuss);
+    let kz = '';
+    for (let d = 0; d < 7; d++) { const pz = mitEintraegen ? tagPersonen(d, alleIds) : { namen: [] }; kz += '<td style="font-size:6pt">' + esc(pz.namen.map(initialen).join(', ')) + '</td>'; }
+    h += '<tr><td class="l">Kürzel / Name</td><td></td>' + kz + '</tr></table>';
+    h += '<p class="note">' + esc(HINWEIS[planKey][0]) + '</p>' + kontrolle() + fuss(HINWEIS[planKey][1]);
   }
   h += '</div>';
+  const alt = {};
+  document.querySelectorAll('#blatt input[data-k]').forEach(el => { alt[el.getAttribute('data-k')] = el.value; });
   document.getElementById('blatt').innerHTML = h;
-  const w = wochenGrenzen();
+  const bis = new Date(montag); bis.setDate(bis.getDate() + 6);
   document.querySelectorAll('#blatt input[data-k]').forEach(el => {
     const k = el.getAttribute('data-k');
-    const key = k === 'betrieb' ? 'druck-betrieb' : (k === 'von' || k === 'bis') ? '' : 'druck-' + planKey + '-' + k;
-    if (k === 'von') el.value = w[0];
-    else if (k === 'bis') el.value = w[1];
+    if (k === 'von') { el.value = fmt(montag); return; }
+    if (k === 'bis') { el.value = fmt(bis); return; }
+    const m = k.match(/^m([ABC])(name|konz|temp|zeit)$/);
+    const key = k === 'betrieb' ? 'druck-betrieb' : 'druck-' + planKey + '-' + k;
+    if (alt[k]) el.value = alt[k];
+    else if (m) el.value = ((cfg.mittel || {})[m[1]] || {})[m[2]] || ls(key);
     else el.value = ls(key);
-    if (key) el.addEventListener('input', () => ls(key, el.value));
+    el.addEventListener('input', () => ls(key, el.value));
   });
+}
+
+function modusSetzen(mit) {
+  mitEintraegen = mit;
+  document.getElementById('modus-leer').classList.toggle('aktiv', !mit);
+  document.getElementById('modus-voll').classList.toggle('aktiv', mit);
+  document.getElementById('woche-wahl').style.display = mit ? 'inline-flex' : 'none';
+  bauen();
+}
+function wocheAendern(v) {
+  if (!v) return;
+  const d = new Date(v + 'T12:00:00');
+  if (isNaN(d)) return;
+  montag = montagVon(d);
+  bauen();
 }
 
 (async function () {
@@ -186,6 +235,12 @@ function bauen() {
     const d = r.ok ? await r.json() : null;
     if (!d || !d.valid) { window.location.href = 'login.html'; return; }
   } catch (e) { window.location.href = 'login.html'; return; }
+  cfg = await laden('reinigung-daten');
+  if (!cfg.plaene) cfg.plaene = {};
+  if (!cfg.mittel) cfg.mittel = {};
+  const p = await laden('reinigung-protokoll');
+  prot = p && p.tage ? p : { tage: {} };
+  document.getElementById('woche-in').value = iso(montag);
   bauen();
 })();
 </script>
