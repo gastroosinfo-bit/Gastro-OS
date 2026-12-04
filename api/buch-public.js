@@ -355,7 +355,7 @@ export default async function handler(req, res) {
         });
       });
     });
-    return res.status(200).json({ plaene, mittel: cfg.mittel || {}, heute, erledigt: tage[heute] || {}, zuletzt, meinName: name });
+    return res.status(200).json({ plaene, mittel: cfg.mittel || {}, mittelPlan: cfg.mittelPlan || {}, heute, erledigt: tage[heute] || {}, zuletzt, meinName: name });
   }
 
   // ─── Default (auch für uebergabe/reservierung ohne action="add"): nur lesen ──
