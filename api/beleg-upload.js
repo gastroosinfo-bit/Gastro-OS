@@ -85,12 +85,32 @@ function belegPlattformFinden(text) {
   }
   return null;
 }
+// Steuerbetrag eines Satzes (7 oder 19) finden. Steht der Satz in einer Steuertabelle
+// "7 % Netto MwSt Brutto", ist der MITTLERE der drei Beträge die Steuer (nicht das Netto!).
+function belegMwstSatzFinden(text, satz) {
+  const betrag = '(\\d{1,3}(?:[.,]\\d{3})+[.,]\\d{2}|\\d+[.,]\\d{2})';
+  const trenner = '[^\\d\\n]{0,12}';
+  const tabelle = text.match(new RegExp('(?:^|[^\\d])' + satz + '\\s*(?:,0+)?\\s*%' + trenner + betrag + trenner + betrag + trenner + betrag, 'm'));
+  if (tabelle) {
+    const netto = betragZuZahl(tabelle[1]), steuer = betragZuZahl(tabelle[2]), brutto = betragZuZahl(tabelle[3]);
+    if (netto != null && steuer != null && brutto != null && Math.abs(netto + steuer - brutto) < 0.06) return steuer;
+  }
+  const einfach = text.match(new RegExp('(' + satz + '\\s*%[^\\d]{0,20}|MwSt\\.?\\s*' + satz + '\\s*%[^\\d]{0,20})' + BETRAG_MUSTER, 'i'));
+  return einfach ? betragZuZahl(einfach[2]) : null;
+}
+// Plausibilitätsprüfung: Die Steuer kann nie mehr als satz/(100+satz) des Brutto sein.
+// Ist der Wert größer, wurde vermutlich der Nettobetrag gelesen -> Steuer daraus berechnen.
+function mwstPlausibel(wert, satz, brutto) {
+  if (wert == null || brutto == null || !(brutto > 0)) return wert;
+  const maximal = brutto * satz / (100 + satz) + 0.06;
+  if (wert <= maximal) return wert;
+  const ausNetto = Math.round(wert * satz) / 100;
+  return ausNetto <= maximal ? ausNetto : null;
+}
 function belegMwstFinden(text) {
-  const m19 = text.match(new RegExp('(19\\s*%[^\\d]{0,20}|MwSt\\.?\\s*19\\s*%[^\\d]{0,20})' + BETRAG_MUSTER, 'i'));
-  const m7 = text.match(new RegExp('(7\\s*%[^\\d]{0,20}|MwSt\\.?\\s*7\\s*%[^\\d]{0,20})' + BETRAG_MUSTER, 'i'));
   return {
-    mwst19Betrag: m19 ? betragZuZahl(m19[2]) : null,
-    mwst7Betrag: m7 ? betragZuZahl(m7[2]) : null
+    mwst19Betrag: belegMwstSatzFinden(text, 19),
+    mwst7Betrag: belegMwstSatzFinden(text, 7)
   };
 }
 function belegRechnungsnrFinden(text) {
@@ -127,12 +147,13 @@ async function belegAuslesenPdf(buffer) {
     const text = data.text || '';
     const mwst = belegMwstFinden(text);
     const barKarte = belegBarKarteFinden(text);
+    const gesamt = belegBetragFinden(text);
     return {
       datum: belegDatumFinden(text),
-      betrag: belegBetragFinden(text),
+      betrag: gesamt,
       plattform: belegPlattformFinden(text),
-      mwst19Betrag: mwst.mwst19Betrag,
-      mwst7Betrag: mwst.mwst7Betrag,
+      mwst19Betrag: mwstPlausibel(mwst.mwst19Betrag, 19, gesamt),
+      mwst7Betrag: mwstPlausibel(mwst.mwst7Betrag, 7, gesamt),
       istZBon: belegIstZBon(text),
       barBetrag: barKarte.barBetrag,
       kartenBetrag: barKarte.kartenBetrag,
@@ -173,6 +194,7 @@ async function belegAuslesenClaude(buffer, contentType) {
       '{"datum": "YYYY-MM-DD oder null", "betrag": Zahl (Gesamt-Bruttobetrag bzw. Gesamtumsatz) oder null, "plattform": "Name des Lieferanten/Geschäfts oder null", ' +
       '"mwst19Betrag": Zahl (nur der MwSt-Betrag bei 19%, falls auf dem Beleg separat ausgewiesen, sonst null) oder null, ' +
       '"mwst7Betrag": Zahl (nur der MwSt-Betrag bei 7%, falls auf dem Beleg separat ausgewiesen, sonst null) oder null, ' +
+      'WICHTIG zu den MwSt-Feldern: Gemeint ist immer der STEUERBETRAG in Euro, niemals der Nettobetrag und niemals der Bruttobetrag. Bei einer Steuertabelle mit den Spalten Netto, MwSt, Brutto nimm die mittlere Spalte (MwSt). Steuerfreie Posten (0 %, z. B. Kulturförderabgabe/Tourismusabgabe) zählen nicht dazu. ' +
       '"istZBon": true oder false (true nur, wenn es sich klar um einen Kassen-Tagesabschluss/Z-Bon handelt, erkennbar an Begriffen wie "Z-Bon", "Tagesabschluss" oder "Kassenabschluss"), ' +
       '"barBetrag": Zahl (Bar-Anteil des Umsatzes, nur bei Z-Bons relevant) oder null, ' +
       '"kartenBetrag": Zahl (Kartenzahlungs-Anteil des Umsatzes, nur bei Z-Bons relevant) oder null, ' +
@@ -212,8 +234,8 @@ async function belegAuslesenClaude(buffer, contentType) {
       datum: geparst.datum || null,
       betrag: (typeof geparst.betrag === 'number') ? geparst.betrag : null,
       plattform: geparst.plattform || null,
-      mwst19Betrag: (typeof geparst.mwst19Betrag === 'number') ? geparst.mwst19Betrag : null,
-      mwst7Betrag: (typeof geparst.mwst7Betrag === 'number') ? geparst.mwst7Betrag : null,
+      mwst19Betrag: mwstPlausibel((typeof geparst.mwst19Betrag === 'number') ? geparst.mwst19Betrag : null, 19, (typeof geparst.betrag === 'number') ? geparst.betrag : null),
+      mwst7Betrag: mwstPlausibel((typeof geparst.mwst7Betrag === 'number') ? geparst.mwst7Betrag : null, 7, (typeof geparst.betrag === 'number') ? geparst.betrag : null),
       istZBon: geparst.istZBon === true,
       barBetrag: (typeof geparst.barBetrag === 'number') ? geparst.barBetrag : null,
       kartenBetrag: (typeof geparst.kartenBetrag === 'number') ? geparst.kartenBetrag : null,
