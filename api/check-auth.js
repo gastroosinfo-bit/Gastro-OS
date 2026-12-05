@@ -27,7 +27,8 @@ const DEMO_ACCESS = {
   'ottensergastro@gmx.de': { expires: '2026-12-03' },
   'servus@sorryjohnny.de': { expires: '2026-12-03' },
   'info@schiffercafe.de': { expires: '2026-12-03' },
-  'info@sueden-cafe.de': { expires: '2026-12-03' }
+  'info@sueden-cafe.de': { expires: '2026-12-03' },
+  'hausboehmer@web.de': { expires: '2026-12-12' }
 };
 
 // Dauerhaft freie Zugänge (kein Ablaufdatum). Wichtig: Sie müssen sich trotzdem

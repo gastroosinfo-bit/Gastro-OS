@@ -37,7 +37,8 @@ const BEFRISTETE_ZUGAENGE = {
   'ottensergastro@gmx.de': '2026-12-04',
   'servus@sorryjohnny.de': '2026-12-04',
   'info@schiffercafe.de': '2026-12-04',
-  'info@sueden-cafe.de': '2026-12-04'
+  'info@sueden-cafe.de': '2026-12-04',
+  'hausboehmer@web.de': '2026-12-13'
 };
 
 function heutigesDatumString() {
