@@ -1,6 +1,8 @@
 // api/verify-session.js
 const crypto = require('crypto');
 const SESSION_SECRET = process.env.SESSION_SECRET;
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
 function verifySession(token) {
   try {
@@ -49,7 +51,23 @@ function heutigesDatumString() {
   return `${j}-${m}-${t}`;
 }
 
-export default function handler(req, res) {
+// Hat diese E-Mail einen gültigen automatischen Testzugang (Tabelle "testzugaenge")?
+// Wird nur auf Nachfrage des Dashboards geprüft (?testcheck=1), damit nicht jeder
+// Seitenaufruf eine zusätzliche Abfrage auslöst. Bei jedem Fehler false.
+async function hatTestzugang(email) {
+  try {
+    const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    const r = await fetch(
+      `${SUPABASE_URL}/rest/v1/testzugaenge?email=eq.${encodeURIComponent(email.toLowerCase())}&gueltig_bis=gte.${heute}&select=email&limit=1`,
+      { headers: { 'apikey': SUPABASE_SERVICE_KEY, 'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}` } }
+    );
+    if (!r.ok) return false;
+    const rows = await r.json();
+    return Array.isArray(rows) && rows.length > 0;
+  } catch (e) { return false; }
+}
+
+export default async function handler(req, res) {
   // Antworten dieser Funktion nie zwischenspeichern
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
@@ -74,6 +92,12 @@ export default function handler(req, res) {
   const ablaufDatum = BEFRISTETE_ZUGAENGE[email.toLowerCase()];
   if (ablaufDatum && heutigesDatumString() >= ablaufDatum) {
     return res.status(401).json({ valid: false, zugangAbgelaufen: true });
+  }
+
+  // Dashboard fragt nach, ob es ein automatischer Testzugang ist (dann alle Module offen)
+  if (req.query && req.query.testcheck === '1') {
+    const testzugang = await hatTestzugang(email);
+    return res.status(200).json({ valid: true, email, testzugang });
   }
 
   return res.status(200).json({ valid: true, email });
