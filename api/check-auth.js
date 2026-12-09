@@ -34,7 +34,8 @@ const DEMO_ACCESS = {
 // Dauerhaft freie Zugänge (kein Ablaufdatum). Wichtig: Sie müssen sich trotzdem
 // mit ihrem eigenen Passwort anmelden (anders als die befristeten Demo-Zugänge).
 const DAUERZUGAENGE = [
-  'elpis.ai2025@gmail.com'
+  'elpis.ai2025@gmail.com',
+  'elias.elmayati1@gmail.com'
 ];
 
 function getDemoAccess(email) {
@@ -43,25 +44,6 @@ function getDemoAccess(email) {
   const expiryMs = new Date(entry.expires + 'T23:59:59').getTime();
   if (Date.now() > expiryMs) return null; // abgelaufen
   return { expiryMs };
-}
-
-// Automatische 7-Tage-Testzugänge aus der Supabase-Tabelle "testzugaenge"
-// (wird von der Telefonliste per Google Apps Script befüllt, Spalte gueltig_bis = letzter gültiger Tag).
-// Gleiche Logik wie DEMO_ACCESS; bei jedem Fehler einfach null, damit der Login nie dadurch blockiert wird.
-async function getTestzugang(email) {
-  try {
-    const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-    const r = await fetch(
-      `${SUPABASE_URL}/rest/v1/testzugaenge?email=eq.${encodeURIComponent(email.toLowerCase())}&gueltig_bis=gte.${heute}&select=gueltig_bis&limit=1`,
-      { headers: { 'apikey': SUPABASE_SERVICE_KEY, 'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}` } }
-    );
-    if (!r.ok) return null;
-    const rows = await r.json();
-    if (!Array.isArray(rows) || rows.length === 0) return null;
-    const expiryMs = new Date(rows[0].gueltig_bis + 'T23:59:59').getTime();
-    if (Date.now() > expiryMs) return null; // abgelaufen
-    return { expiryMs };
-  } catch (e) { return null; }
 }
 
 // Zugänge, die in filial_gruppen als "nur Zentrale" markiert sind (eigenständiges Zentrale-Produkt, ohne normales Abo)
@@ -189,8 +171,7 @@ export default async function handler(req, res) {
 
   const bypassList = BYPASS_EMAILS.split(',').map(e => e.trim().toLowerCase());
   const isBypass = bypassList.includes(email.toLowerCase());
-  // null wenn weder Demo-Zugang (Liste oben) noch automatischer Testzugang (Tabelle) gültig ist
-  const demoAccess = getDemoAccess(email) || await getTestzugang(email);
+  const demoAccess = getDemoAccess(email); // null wenn kein Demo-Zugang oder abgelaufen
   const isDemo = !!demoAccess;
   const hasFreeAccess = isBypass || isDemo;
   const nurZentrale = hasFreeAccess ? false : await istNurZentrale(email);
