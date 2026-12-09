@@ -84,7 +84,9 @@ table.data-table tr:nth-child(even) td { background:#faf8f4; }
       <span id="beleg-datei-entfernen" onclick="event.stopPropagation();belegDateiEntfernen();" style="display:none;margin-left:10px;color:#c0392b;font-weight:700;cursor:pointer;">✕ entfernen</span>
     </div>
     <input type="file" id="beleg-datei" accept="application/pdf,image/*" style="display:none;" onchange="belegDateiGewaehlt(event)">
-    <div class="hint">Max. 3 MB, PDF oder Foto (JPG/PNG). Auf dem Handy kann direkt die Kamera genutzt werden.</div>
+    <input type="file" id="beleg-kamera" accept="image/*" capture="environment" style="display:none;" onchange="belegDateiGewaehlt(event)">
+    <button type="button" onclick="document.getElementById('beleg-kamera').click()" style="margin-top:10px;background:#1a2a4a;color:#d4af37;border:none;border-radius:8px;padding:10px 18px;font-weight:700;font-size:14px;cursor:pointer;">📷 Foto aufnehmen</button>
+    <div class="hint">PDF (max. 3 MB) oder Foto. Fotos werden automatisch verkleinert. Auf dem Handy kann direkt die Kamera genutzt werden.</div>
     <div class="auto-hinweis" id="beleg-auto-hinweis"></div>
 
     <div class="grid4" style="margin-top:16px;">
@@ -391,13 +393,47 @@ function dateiZuBase64(file) {
 function belegDateiEntfernen() {
   belegAusgewaehlteDatei = null;
   document.getElementById('beleg-datei').value = '';
+  var kam = document.getElementById('beleg-kamera'); if (kam) kam.value = '';
   document.getElementById('beleg-datei-name').textContent = '';
   document.getElementById('beleg-datei-entfernen').style.display = 'none';
   document.getElementById('beleg-auto-hinweis').style.display = 'none';
 }
+
+// Fotos automatisch verkleinern (Handy-Fotos sind oft 4-8 MB, erlaubt sind 3 MB)
+async function belegBildKomprimieren(file) {
+  const MAX_BYTES = 2.5 * 1024 * 1024;
+  const bild = await new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Bild nicht lesbar')); };
+    img.src = url;
+  });
+  let maxSeite = 2200, qualitaet = 0.85, blob = null;
+  for (let i = 0; i < 6; i++) {
+    const skala = Math.min(1, maxSeite / Math.max(bild.naturalWidth, bild.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bild.naturalWidth * skala));
+    c.height = Math.max(1, Math.round(bild.naturalHeight * skala));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(bild, 0, 0, c.width, c.height);
+    blob = await new Promise(r => c.toBlob(r, 'image/jpeg', qualitaet));
+    if (blob && blob.size <= MAX_BYTES) break;
+    maxSeite = Math.round(maxSeite * 0.8);
+    qualitaet = Math.max(0.6, qualitaet - 0.05);
+  }
+  if (!blob) throw new Error('Komprimierung fehlgeschlagen');
+  const name = (file.name || 'beleg').replace(/\.[^.]+$/, '') + '.jpg';
+  return new File([blob], name, { type: 'image/jpeg' });
+}
 async function belegDateiGewaehlt(evt) {
-  const file = evt.target.files[0];
+  let file = evt.target.files[0];
   if (!file) return;
+  if (file.type.startsWith('image/') && file.size > 1024 * 1024) {
+    try { file = await belegBildKomprimieren(file); } catch (e) { /* Original behalten, Größenprüfung folgt */ }
+  }
   if (file.size > 3 * 1024 * 1024) {
     alert('Diese Datei ist zu groß (' + (file.size / 1024 / 1024).toFixed(1) + ' MB). Bitte max. 3 MB — z. B. das Foto etwas komprimieren oder in geringerer Auflösung neu aufnehmen.');
     evt.target.value = '';
