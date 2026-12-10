@@ -45,6 +45,7 @@
       margin-bottom: 16px;
     }
     input:focus { border-color: #1A2A4A; }
+    .field-hint { font-size: 12px; color: #666; margin: -10px 0 16px; line-height: 1.4; }
     button {
       width: 100%;
       margin-top: 4px;
@@ -105,6 +106,7 @@
     <form id="setPasswordForm" onsubmit="handleSetPassword(event)">
       <label for="newPassword">NEUES PASSWORT</label>
       <input type="password" id="newPassword" placeholder="Mindestens 8 Zeichen" required minlength="8"/>
+      <div class="field-hint">Dein Passwort muss mindestens 8 Zeichen lang sein.</div>
       <label for="confirmPassword">PASSWORT WIEDERHOLEN</label>
       <input type="password" id="confirmPassword" placeholder="Passwort bestätigen" required minlength="8"/>
       <button type="submit" id="setPasswordBtn">PASSWORT SPEICHERN</button>
