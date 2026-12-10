@@ -38,12 +38,29 @@ const DAUERZUGAENGE = [
   'elias.elmayati1@gmail.com'
 ];
 
-function getDemoAccess(email) {
-  const entry = DEMO_ACCESS[email.toLowerCase()];
-  if (!entry) return null;
-  const expiryMs = new Date(entry.expires + 'T23:59:59').getTime();
-  if (Date.now() > expiryMs) return null; // abgelaufen
-  return { expiryMs };
+// Demo-Zugang: erst die feste Liste oben, dann die Supabase-Tabelle testzugaenge
+// (wird automatisch von der Telefonliste befüllt, Spalten email + gueltig_bis; der letzte Tag gilt noch)
+async function getDemoAccess(email) {
+  const mail = email.toLowerCase();
+
+  const entry = DEMO_ACCESS[mail];
+  if (entry) {
+    const expiryMs = new Date(entry.expires + 'T23:59:59').getTime();
+    if (Date.now() <= expiryMs) return { expiryMs };
+  }
+
+  try {
+    const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    const r = await fetch(
+      `${SUPABASE_URL}/rest/v1/testzugaenge?email=eq.${encodeURIComponent(mail)}&gueltig_bis=gte.${heute}&select=gueltig_bis&order=gueltig_bis.desc&limit=1`,
+      { headers: { 'apikey': SUPABASE_SERVICE_KEY, 'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}` } }
+    );
+    if (!r.ok) return null;
+    const rows = await r.json();
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    const expiryMs = new Date(rows[0].gueltig_bis + 'T23:59:59').getTime();
+    return { expiryMs };
+  } catch (e) { return null; }
 }
 
 // Zugänge, die in filial_gruppen als "nur Zentrale" markiert sind (eigenständiges Zentrale-Produkt, ohne normales Abo)
@@ -171,7 +188,7 @@ export default async function handler(req, res) {
 
   const bypassList = BYPASS_EMAILS.split(',').map(e => e.trim().toLowerCase());
   const isBypass = bypassList.includes(email.toLowerCase());
-  const demoAccess = getDemoAccess(email); // null wenn kein Demo-Zugang oder abgelaufen
+  const demoAccess = await getDemoAccess(email); // null wenn kein Demo-Zugang oder abgelaufen
   const isDemo = !!demoAccess;
   const hasFreeAccess = isBypass || isDemo;
   const nurZentrale = hasFreeAccess ? false : await istNurZentrale(email);
