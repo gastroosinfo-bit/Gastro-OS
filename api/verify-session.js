@@ -23,6 +23,8 @@ function verifySession(token) {
 // Zeitlich befristete Zugänge (z. B. kostenlose Testzugänge): ab dem
 // hinterlegten Datum (inklusive) gilt die Sitzung als ungültig — greift
 // zentral hier, also auf jeder Seite, die /api/verify-session nutzt.
+// Ausnahme: Hat die E-Mail zusätzlich einen noch gültigen Eintrag in der
+// Tabelle "testzugaenge", gilt der Zugang weiter (z. B. verlängerte Testzugänge).
 const BEFRISTETE_ZUGAENGE = {
   'koslowski@progres.de': '2026-09-22',
   'z.asel@dehogabw.de': '2026-11-16',
@@ -52,8 +54,7 @@ function heutigesDatumString() {
 }
 
 // Hat diese E-Mail einen gültigen automatischen Testzugang (Tabelle "testzugaenge")?
-// Wird nur auf Nachfrage des Dashboards geprüft (?testcheck=1), damit nicht jeder
-// Seitenaufruf eine zusätzliche Abfrage auslöst. Bei jedem Fehler false.
+// Bei jedem Fehler false.
 async function hatTestzugang(email) {
   try {
     const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
@@ -89,14 +90,20 @@ export default async function handler(req, res) {
   const email = verifySession(decodeURIComponent(match[1]));
   if (!email) return res.status(401).json({ valid: false });
 
+  // Merker, ob die Testzugang-Abfrage schon gelaufen ist (spart eine doppelte Abfrage)
+  let testzugang = null;
+
   const ablaufDatum = BEFRISTETE_ZUGAENGE[email.toLowerCase()];
   if (ablaufDatum && heutigesDatumString() >= ablaufDatum) {
-    return res.status(401).json({ valid: false, zugangAbgelaufen: true });
+    testzugang = await hatTestzugang(email);
+    if (!testzugang) {
+      return res.status(401).json({ valid: false, zugangAbgelaufen: true });
+    }
   }
 
   // Dashboard fragt nach, ob es ein automatischer Testzugang ist (dann alle Module offen)
   if (req.query && req.query.testcheck === '1') {
-    const testzugang = await hatTestzugang(email);
+    if (testzugang === null) testzugang = await hatTestzugang(email);
     return res.status(200).json({ valid: true, email, testzugang });
   }
 
