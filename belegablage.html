@@ -961,18 +961,33 @@ function belegMonatsberichtErstellen() {
     .filter(b => b.datum && b.datum.slice(0, 7) === monatSchluessel)
     .sort((a, b) => a.datum.localeCompare(b.datum));
 
-  let sumBetrag = 0, sumMwst19 = 0, sumMwst7 = 0;
-  const zeilen = gefiltert.map(b => {
-    if (b.art !== 'ausgangsrechnung' || b.status === 'erhalten') sumBetrag += b.betrag || 0;
-    sumMwst19 += b.mwst19 || 0;
-    sumMwst7 += b.mwst7 || 0;
-    const statusText = belegStatusText(b);
-    return [b.datum, b.plattform, b.rechnungsnr || '–', b.steuerId || '–', euro(b.betrag), b.mwst19 != null ? euro(b.mwst19) : '–', b.mwst7 != null ? euro(b.mwst7) : '–', statusText];
-  });
+  // Einnahmen: Z-Bons, Lieferdienst-Abrechnungen, Ausgangsrechnungen. Alles andere sind Ausgaben.
+  const istEinnahme = b => b.art === 'ausgangsrechnung' || b.plattform === 'Z-Bon' || LIEFERDIENSTE.includes(belegNormalisierePlattform(b.plattform));
+  const einnahmen = gefiltert.filter(istEinnahme);
+  const ausgaben = gefiltert.filter(b => !istEinnahme(b));
 
-  if (zeilen.length) {
+  // Zeichnet einen Abschnitt (Überschrift, Tabelle, Summenzeile) und gibt die nächste Y-Position zurück.
+  function abschnitt(titel, liste, summeLabel, y) {
+    if (y > 240) { doc.addPage(); y = 20; }
+    doc.setFontSize(12);
+    doc.setTextColor(26, 42, 74);
+    doc.text(titel, 14, y);
+    if (!liste.length) {
+      doc.setFontSize(10);
+      doc.setTextColor(140, 140, 140);
+      doc.text('Keine Einträge in diesem Monat.', 14, y + 7);
+      return y + 18;
+    }
+    let sumBetrag = 0, sumMwst19 = 0, sumMwst7 = 0;
+    const zeilen = liste.map(b => {
+      if (b.art !== 'ausgangsrechnung' || b.status === 'erhalten') sumBetrag += b.betrag || 0;
+      sumMwst19 += b.mwst19 || 0;
+      sumMwst7 += b.mwst7 || 0;
+      const anbieter = b.art === 'ausgangsrechnung' ? 'Ausgangsrechnung' + (b.kunde ? ' (' + b.kunde + ')' : '') : b.plattform;
+      return [b.datum, anbieter, b.rechnungsnr || '–', b.steuerId || '–', euro(b.betrag), b.mwst19 != null ? euro(b.mwst19) : '–', b.mwst7 != null ? euro(b.mwst7) : '–', belegStatusText(b)];
+    });
     doc.autoTable({
-      startY: 32,
+      startY: y + 4,
       head: [['Datum', 'Anbieter', 'Rechnungsnr.', 'USt-IdNr./Steuernr.', 'Betrag', 'MwSt. 19%', 'MwSt. 7%', 'Status']],
       body: zeilen,
       styles: { fontSize: 8.5 },
@@ -980,15 +995,17 @@ function belegMonatsberichtErstellen() {
       margin: { left: 14, right: 14 }
     });
     let naechsteY = doc.lastAutoTable.finalY + 8;
+    if (naechsteY > 280) { doc.addPage(); naechsteY = 20; }
     doc.setFontSize(10);
     doc.setTextColor(26, 42, 74);
-    doc.text('Betrag gesamt: ' + euro(sumBetrag) + '   ·   MwSt. 19% gesamt: ' + euro(sumMwst19) + '   ·   MwSt. 7% gesamt: ' + euro(sumMwst7), 14, naechsteY);
+    doc.text(summeLabel + ' gesamt: ' + euro(sumBetrag) + '   ·   MwSt. 19% gesamt: ' + euro(sumMwst19) + '   ·   MwSt. 7% gesamt: ' + euro(sumMwst7), 14, naechsteY);
 
-    const zBons = gefiltert.filter(b => b.plattform === 'Z-Bon' && (b.bar != null || b.karte != null));
+    const zBons = liste.filter(b => b.plattform === 'Z-Bon' && (b.bar != null || b.karte != null));
     if (zBons.length) {
       const sumBar = zBons.reduce((s, b) => s + (b.bar || 0), 0);
       const sumKarte = zBons.reduce((s, b) => s + (b.karte || 0), 0);
       naechsteY += 8;
+      if (naechsteY > 275) { doc.addPage(); naechsteY = 20; }
       doc.setFontSize(10);
       doc.setTextColor(26, 42, 74);
       doc.text('Z-Bon-Zusammenfassung (' + zBons.length + ' Tagesabschlüsse):', 14, naechsteY);
@@ -997,6 +1014,13 @@ function belegMonatsberichtErstellen() {
       doc.setTextColor(90, 106, 128);
       doc.text('Bar gesamt: ' + euro(sumBar) + '   ·   Karte gesamt: ' + euro(sumKarte), 14, naechsteY);
     }
+    return naechsteY + 14;
+  }
+
+  if (gefiltert.length) {
+    let y = 34;
+    if (einnahmen.length) y = abschnitt('Einnahmen', einnahmen, 'Einnahmen', y);
+    y = abschnitt('Ausgaben', ausgaben, 'Ausgaben', y);
   } else {
     doc.setFontSize(10);
     doc.setTextColor(140, 140, 140);
